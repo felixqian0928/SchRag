@@ -1,0 +1,33 @@
+# 构建产物
+backend/target/
+frontend/dist/
+frontend/node_modules/
+
+# 运行期数据（H2 数据库文件、上传的素材）
+backend/data/
+data/
+
+# Python RAG 服务的向量库、虚拟环境
+ai-service/data/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 本地专用 MySQL 实例的数据目录
+.local/
+
+# 日志与临时文件
+*.log
+*.tmp
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# 本地 AI Key 配置（不要提交）
+.env
+.env.local
+application-local.yml

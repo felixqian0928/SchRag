@@ -1,0 +1,110 @@
+# 一键部署：MySQL 8.0 + Redis + RAG 服务(Python+Chroma) + 后端(Spring Boot) + 前端(Nginx)
+# 使用：docker compose up -d --build
+# 访问：http://localhost  （前端）   http://localhost:8080/swagger-ui.html （接口文档）
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: campus-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-123456}
+      MYSQL_DATABASE: campus_media
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_PASSWORD:-123456}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    container_name: campus-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  ai-service:
+    build: ./ai-service
+    container_name: campus-ai
+    environment:
+      CHROMA_DIR: /app/data/chroma
+      AI_EMBED_BASE_URL: ${AI_EMBED_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      AI_EMBED_API_KEY: ${AI_EMBED_API_KEY:-}
+      AI_EMBED_MODEL: ${AI_EMBED_MODEL:-text-embedding-v3}
+    ports:
+      - "8000:8000"
+    volumes:
+      - chroma-data:/app/data/chroma
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: campus-backend
+    environment:
+      SPRING_PROFILES_ACTIVE: mysql
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DB: campus_media
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-123456}
+      JWT_SECRET: ${JWT_SECRET:-campus-media-smart-collaboration-system-jwt-secret-key-2025}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      AI_RAG_PROVIDER: chroma
+      AI_RAG_BASE_URL: http://ai-service:8000
+      # 不配置 Key 时 AI 自动降级为本地规则/模板，功能仍可演示
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.deepseek.com/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-deepseek-chat}
+      AI_VISION_BASE_URL: ${AI_VISION_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      AI_VISION_API_KEY: ${AI_VISION_API_KEY:-}
+      AI_VISION_MODEL: ${AI_VISION_MODEL:-qwen-vl-plus}
+      AI_EMBED_BASE_URL: ${AI_EMBED_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      AI_EMBED_API_KEY: ${AI_EMBED_API_KEY:-}
+      AI_EMBED_MODEL: ${AI_EMBED_MODEL:-text-embedding-v3}
+      # local=本地哈希向量（默认，零依赖）；remote=真实 embedding（需要 AI_EMBED_API_KEY）
+      APP_AI_EMBEDDING_PROVIDER: ${AI_EMBED_PROVIDER:-local}
+      # 演示数据：首次启动灌入演示账号的档案/技能；正式环境在 .env 里设 DEMO_DATA=false
+      APP_BOOTSTRAP_DEMO_DATA: ${DEMO_DATA:-true}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    volumes:
+      - uploads:/app/data/uploads
+
+  frontend:
+    build: ./frontend
+    container_name: campus-frontend
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+volumes:
+  mysql-data:
+  redis-data:
+  chroma-data:
+  uploads:

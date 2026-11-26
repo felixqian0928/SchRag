@@ -1,0 +1,286 @@
+package com.campus.media.ai;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.campus.media.common.Vos;
+import com.campus.media.domain.AiTaskLog;
+import com.campus.media.domain.Material;
+import com.campus.media.domain.MaterialTag;
+import com.campus.media.mapper.AiTaskLogMapper;
+import com.campus.media.mapper.MaterialTagMapper;
+import com.campus.media.storage.FileStorageService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 多模态识别 + 标签建议。
+ * 流程：图片走视觉模型，文档先抽文本再让大模型给标签；模型不可用时退化为关键词规则。
+ * 无论哪条路径，产出都只是"建议"，必须由人工确认，审批仍由人操作。
+ */
+@Service
+public class AiRecognitionService {
+
+    private static final Logger log = LoggerFactory.getLogger(AiRecognitionService.class);
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final int MAX_TAGS = 6;
+
+    private static final Map<String, String> KEYWORD_TAGS = new LinkedHashMap<>();
+    private static final Map<String, String> TYPE_DEFAULT_TAGS = Map.of(
+            Material.TYPE_IMAGE, "现场实拍",
+            Material.TYPE_VIDEO, "视频记录",
+            Material.TYPE_DOC, "文档资料");
+
+    static {
+        KEYWORD_TAGS.put("舞台", "舞台表演");
+        KEYWORD_TAGS.put("表演", "舞台表演");
+        KEYWORD_TAGS.put("歌手", "舞台表演");
+        KEYWORD_TAGS.put("演唱", "舞台表演");
+        KEYWORD_TAGS.put("舞蹈", "舞台表演");
+        KEYWORD_TAGS.put("观众", "观众席");
+        KEYWORD_TAGS.put("颁奖", "颁奖仪式");
+        KEYWORD_TAGS.put("获奖", "颁奖仪式");
+        KEYWORD_TAGS.put("合影", "合影留念");
+        KEYWORD_TAGS.put("合照", "合影留念");
+        KEYWORD_TAGS.put("海报", "宣传海报");
+        KEYWORD_TAGS.put("横幅", "横幅标语");
+        KEYWORD_TAGS.put("签到", "签到登记");
+        KEYWORD_TAGS.put("节目单", "节目单");
+        KEYWORD_TAGS.put("志愿者", "志愿者服务");
+        KEYWORD_TAGS.put("讲话", "领导讲话");
+        KEYWORD_TAGS.put("致辞", "领导讲话");
+        KEYWORD_TAGS.put("布置", "现场布置");
+        KEYWORD_TAGS.put("设备", "设备调试");
+        KEYWORD_TAGS.put("采访", "人物采访");
+        KEYWORD_TAGS.put("排练", "排练花絮");
+        KEYWORD_TAGS.put("花絮", "幕后花絮");
+        KEYWORD_TAGS.put("比赛", "比赛现场");
+        KEYWORD_TAGS.put("展览", "展览展示");
+        KEYWORD_TAGS.put("通知", "通知公告");
+        KEYWORD_TAGS.put("截图", "文档截图");
+        KEYWORD_TAGS.put("宣传稿", "宣传稿");
+        KEYWORD_TAGS.put("评审", "评审现场");
+        KEYWORD_TAGS.put("评委", "评审现场");
+    }
+
+    public record Result(String recognition, List<String> tags, String model, boolean aiGenerated, String note) {
+    }
+
+    private final TextLlmClient textLlmClient;
+    private final VisionLlmClient visionLlmClient;
+    private final TextExtractor textExtractor;
+    private final FileStorageService fileStorageService;
+    private final MaterialTagMapper tagMapper;
+    private final AiTaskLogMapper taskLogMapper;
+
+    public AiRecognitionService(TextLlmClient textLlmClient, VisionLlmClient visionLlmClient,
+                               TextExtractor textExtractor, FileStorageService fileStorageService,
+                               MaterialTagMapper tagMapper, AiTaskLogMapper taskLogMapper) {
+        this.textLlmClient = textLlmClient;
+        this.visionLlmClient = visionLlmClient;
+        this.textExtractor = textExtractor;
+        this.fileStorageService = fileStorageService;
+        this.tagMapper = tagMapper;
+        this.taskLogMapper = taskLogMapper;
+    }
+
+    /**
+     * 对素材做识别并生成标签建议，写入 material_tag（source=AI）与 ai_task_log。
+     */
+    @Transactional
+    public Vos.AiTagSuggestion recognizeAndTag(Material material, Long operatorId) {
+        Set<String> manualTags = new LinkedHashSet<>(tagMapper.selectList(
+                        new LambdaQueryWrapper<MaterialTag>().eq(MaterialTag::getMaterialId, material.getId()))
+                .stream().filter(tag -> MaterialTag.SOURCE_MANUAL.equals(tag.getSource()))
+                .map(MaterialTag::getTagName).toList());
+
+        Result result = recognize(material);
+        if (result == null) {
+            return new Vos.AiTagSuggestion(material.getId(), List.of(), null, false,
+                    "local-rule", "AI 未启用，请手动打标");
+        }
+
+        tagMapper.delete(new LambdaQueryWrapper<MaterialTag>()
+                .eq(MaterialTag::getMaterialId, material.getId())
+                .eq(MaterialTag::getSource, MaterialTag.SOURCE_AI));
+        Set<String> finalTags = new LinkedHashSet<>(manualTags);
+        for (String tag : result.tags()) {
+            if (finalTags.size() >= MAX_TAGS) {
+                break;
+            }
+            finalTags.add(tag);
+        }
+        for (String tag : finalTags) {
+            MaterialTag entity = new MaterialTag();
+            entity.setMaterialId(material.getId());
+            entity.setTagName(tag);
+            entity.setSource(manualTags.contains(tag) ? MaterialTag.SOURCE_MANUAL : MaterialTag.SOURCE_AI);
+            tagMapper.insert(entity);
+        }
+
+        AiTaskLog taskLog = new AiTaskLog();
+        taskLog.setMaterialId(material.getId());
+        taskLog.setTaskType(AiTaskLog.TASK_TAG_SUGGEST);
+        taskLog.setModelName(result.model());
+        taskLog.setInputSummary(trim(material.getTitle() + " / " + safe(material.getDescription()), 480));
+        taskLog.setOutputSummary(trim(result.recognition() + " | 标签：" + String.join("、", finalTags), 980));
+        taskLog.setOperatorId(operatorId);
+        taskLogMapper.insert(taskLog);
+
+        List<Vos.TagVO> tagVos = finalTags.stream()
+                .map(tag -> new Vos.TagVO(tag, manualTags.contains(tag) ? MaterialTag.SOURCE_MANUAL
+                        : MaterialTag.SOURCE_AI))
+                .toList();
+        return new Vos.AiTagSuggestion(material.getId(), tagVos, result.recognition(), result.aiGenerated(),
+                result.model(), result.note());
+    }
+
+    public Result recognize(Material material) {
+        boolean vision = Material.TYPE_IMAGE.equals(material.getFileType()) && visionLlmClient.available();
+        boolean textModel = textLlmClient.available();
+
+        String recognition = null;
+        List<String> modelTags = List.of();
+
+        if (vision) {
+            recognition = describeImage(material);
+            if (StringUtils.hasText(recognition)) {
+                modelTags = requestTagsFromModel(material, recognition);
+            }
+        }
+        if (!StringUtils.hasText(recognition)) {
+            String extracted = textExtractor.extract(
+                    fileStorageService.resolveAbsolutePath(material.getFilePath()), material.getFileName());
+            if (StringUtils.hasText(extracted)) {
+                recognition = "文档摘要：" + trim(extracted, 200);
+                if (textModel) {
+                    modelTags = requestTagsFromModel(material, extracted);
+                }
+            }
+        }
+        if (!StringUtils.hasText(recognition)) {
+            recognition = "未接入视觉模型，依据文件名与说明推断：" + safe(material.getFileName());
+        }
+
+        Set<String> tags = new LinkedHashSet<>();
+        tags.addAll(modelTags);
+        if (tags.isEmpty()) {
+            tags.addAll(ruleTags(material, recognition));
+        } else {
+            tags.addAll(ruleTags(material, recognition).stream().limit(2).toList());
+        }
+        String typeDefault = TYPE_DEFAULT_TAGS.get(material.getFileType());
+        if (typeDefault != null && tags.size() < MAX_TAGS) {
+            tags.add(typeDefault);
+        }
+
+        String model = vision ? visionLlmClient.model()
+                : (textModel ? textLlmClient.model() : "local-rule");
+        boolean aiGenerated = vision || (textModel && !modelTags.isEmpty());
+        String note = aiGenerated
+                ? "AI 生成的识别结果与标签建议，仅供参考，需人工确认后随素材进入审批"
+                : "未配置大模型 API Key，已使用本地关键词规则给出建议，可在配置 AI_API_KEY 后重新识别";
+        return new Result(recognition, new ArrayList<>(tags), model, aiGenerated, note);
+    }
+
+    private String describeImage(Material material) {
+        try (InputStream in = fileStorageService.open(material.getFilePath())) {
+            byte[] bytes = in.readNBytes(8 * 1024 * 1024);
+            String prompt = "请用不超过 40 个字描述这张校园活动素材图片的主要内容，"
+                    + "只输出 JSON：{\"description\":\"...\",\"tags\":[\"标签1\",\"标签2\",\"标签3\"]}。"
+                    + "素材标题：" + material.getTitle() + "，学生填写说明：" + safe(material.getDescription());
+            String response = visionLlmClient.describeImage(bytes, material.getMimeType(), prompt);
+            if (!StringUtils.hasText(response)) {
+                return null;
+            }
+            JsonNode node = parseJsonObject(response);
+            if (node != null && node.hasNonNull("description")) {
+                return node.get("description").asText();
+            }
+            return trim(response, 200);
+        } catch (Exception ex) {
+            log.warn("图片识别失败：{}", ex.getMessage());
+            return null;
+        }
+    }
+
+    private List<String> requestTagsFromModel(Material material, String context) {
+        String prompt = "素材标题：" + material.getTitle()
+                + "\n素材类型：" + material.getFileType()
+                + "\n学生填写的说明：" + safe(material.getDescription())
+                + "\n识别/抽取到的内容：" + trim(context, 800)
+                + "\n\n请为这份校园媒体素材给出 3-6 个简短中文标签（每个 2-6 字），"
+                + "只输出 JSON 数组，例如 [\"舞台表演\",\"观众席\"]，不要任何解释。";
+        String response = textLlmClient.chat("你是校园媒体中心的素材标注助手，只输出 JSON。", prompt);
+        if (!StringUtils.hasText(response)) {
+            return List.of();
+        }
+        List<String> tags = new ArrayList<>();
+        int start = response.indexOf('[');
+        int end = response.lastIndexOf(']');
+        if (start >= 0 && end > start) {
+            try {
+                JsonNode array = MAPPER.readTree(response.substring(start, end + 1));
+                array.forEach(item -> {
+                    String tag = item.asText("").trim();
+                    if (!tag.isEmpty() && tag.length() <= 20) {
+                        tags.add(tag);
+                    }
+                });
+            } catch (Exception ex) {
+                log.warn("标签 JSON 解析失败：{}", ex.getMessage());
+            }
+        }
+        return tags.stream().distinct().limit(MAX_TAGS).toList();
+    }
+
+    private List<String> ruleTags(Material material, String recognition) {
+        String haystack = (safe(material.getTitle()) + " " + safe(material.getDescription()) + " "
+                + safe(recognition) + " " + safe(material.getFileName())).toLowerCase();
+        List<String> tags = new ArrayList<>();
+        for (Map.Entry<String, String> entry : KEYWORD_TAGS.entrySet()) {
+            if (haystack.contains(entry.getKey()) && !tags.contains(entry.getValue())) {
+                tags.add(entry.getValue());
+            }
+            if (tags.size() >= 4) {
+                break;
+            }
+        }
+        return tags;
+    }
+
+    private JsonNode parseJsonObject(String response) {
+        int start = response.indexOf('{');
+        int end = response.lastIndexOf('}');
+        if (start < 0 || end <= start) {
+            return null;
+        }
+        try {
+            return MAPPER.readTree(response.substring(start, end + 1));
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private String safe(String value) {
+        return value == null ? "" : value;
+    }
+
+    private String trim(String value, int max) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() > max ? value.substring(0, max) : value;
+    }
+}
