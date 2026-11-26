@@ -170,7 +170,9 @@ public class AiRecognitionService {
             }
         }
         if (!StringUtils.hasText(recognition)) {
-            recognition = "未接入视觉模型，依据文件名与说明推断：" + safe(material.getFileName());
+            recognition = Material.TYPE_VIDEO.equals(material.getFileType())
+                    ? "视频未做抽帧识别，依据文件名与说明推断：" + safe(material.getFileName())
+                    : "未接入视觉模型，依据文件名与说明推断：" + safe(material.getFileName());
         }
 
         Set<String> tags = new LinkedHashSet<>();
@@ -186,11 +188,20 @@ public class AiRecognitionService {
         }
 
         String model = vision ? visionLlmClient.model()
-                : (textModel ? textLlmClient.model() : "local-rule");
+                : (!modelTags.isEmpty() ? textLlmClient.model() : "local-rule");
         boolean aiGenerated = vision || (textModel && !modelTags.isEmpty());
-        String note = aiGenerated
-                ? "AI 生成的识别结果与标签建议，仅供参考，需人工确认后随素材进入审批"
-                : "未配置大模型 API Key，已使用本地关键词规则给出建议，可在配置 AI_API_KEY 后重新识别";
+        String note;
+        if (aiGenerated) {
+            note = "AI 生成的识别结果与标签建议，仅供参考，需人工确认后随素材进入审批";
+        } else if (Material.TYPE_VIDEO.equals(material.getFileType())) {
+            note = "视频未做抽帧识别，标签由文件名与说明按本地规则推断，仅供参考，需人工确认后随素材进入审批";
+        } else if (Material.TYPE_IMAGE.equals(material.getFileType())) {
+            note = vision
+                    ? "视觉模型未返回有效结果，已回退到本地关键词规则，标签仅供参考，需人工确认后随素材进入审批"
+                    : "视觉模型不可用（未配置 AI_VISION_API_KEY 或调用失败），已使用本地关键词规则给出建议";
+        } else {
+            note = "已使用本地关键词规则给出建议，可在配置大模型 API Key 后重新识别";
+        }
         return new Result(recognition, new ArrayList<>(tags), model, aiGenerated, note);
     }
 

@@ -140,3 +140,11 @@ export function notifyRoute(actionType: string, bizType: string, bizId: number):
       return '/notifications'
   }
 }
+
+/** 把后端的模型标识翻成老师能看懂的说法，避免 local-rule 这类内部标识直接暴露 */
+export function modelLabel(model?: string | null): string {
+  if (!model) return '未调用大模型'
+  if (model === 'local-rule') return '本地规则（未调用大模型）'
+  if (model === 'local-template') return '本地模板（未调用大模型）'
+  return model
+}

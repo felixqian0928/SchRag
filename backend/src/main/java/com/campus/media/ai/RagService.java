@@ -140,7 +140,9 @@ public class RagService {
 
         String notice = aiGenerated
                 ? "AI 生成初稿，仅供参考：请核对事实、补充细节后再提交审核"
-                : "未配置大模型 API Key，已用本地模板结合检索到的素材生成初稿，可配置 AI_API_KEY 后获得大模型版本";
+                : (textLlmClient.available()
+                ? "大模型这次没有返回可用的正文，已改用本地模板结合检索到的素材生成初稿"
+                : "未配置大模型 API Key，已用本地模板结合检索到的素材生成初稿，可配置 AI_API_KEY 后获得大模型版本");
         return new Vos.AiDraft(title, content, referenceIds, aiGenerated,
                 aiGenerated ? model : "local-template", notice);
     }
@@ -167,7 +169,9 @@ public class RagService {
             }
         }
         return new Vos.AiPolish(localPolish(content), false, "local-rule",
-                "未配置大模型 API Key，仅做了本地格式整理（空白归一、段落分句），可配置 AI_API_KEY 后使用大模型润色");
+                textLlmClient.available()
+                        ? "大模型这次没有返回可用的润色结果，仅做了本地格式整理（空白归一、段落分句）"
+                        : "未配置大模型 API Key，仅做了本地格式整理（空白归一、段落分句），可配置 AI_API_KEY 后使用大模型润色");
     }
 
     private String buildContext(Activity activity, List<VectorStore.Hit> hits) {

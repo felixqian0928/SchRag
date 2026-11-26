@@ -74,7 +74,7 @@
         <el-icon><MagicStick /></el-icon>
         <div>
           {{ suggestion?.notice || 'AI 结果仅供参考，需人工确认' }}
-          <div class="muted" style="margin-top: 4px">模型：{{ suggestion?.model }}</div>
+          <div class="muted" style="margin-top: 4px">模型：{{ modelLabel(suggestion?.model) }}</div>
         </div>
       </div>
       <div style="margin-bottom: 10px">
@@ -116,7 +116,7 @@ import { ElMessage } from 'element-plus'
 import type { UploadFile, UploadFiles } from 'element-plus'
 import { aiApi, materialApi, nodeApi } from '../api'
 import type { AiTagSuggestion, NodeVO } from '../api/types'
-import { nodeStatusText, nodeStatusType, nodeTypeText } from '../utils/labels'
+import { modelLabel, nodeStatusText, nodeStatusType, nodeTypeText } from '../utils/labels'
 
 const router = useRouter()
 

@@ -98,7 +98,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { activityApi, aiApi, articleApi } from '../api'
 import type { ArticleVO, VersionVO } from '../api/types'
-import { articleStatusText, articleStatusType } from '../utils/labels'
+import { articleStatusText, articleStatusType, modelLabel } from '../utils/labels'
 import { useUserStore } from '../store/user'
 
 const route = useRoute()
@@ -208,7 +208,7 @@ async function generateDraft() {
     if (draft.title && !title.value.trim()) {
       title.value = draft.title
     }
-    aiNotice.value = `${draft.notice}（模型：${draft.model}，引用素材 ${draft.referenceMaterialIds.length} 份）`
+    aiNotice.value = `${draft.notice}（模型：${modelLabel(draft.model)}，引用素材 ${draft.referenceMaterialIds.length} 份）`
     ElMessage.success('已生成初稿，请人工核对修改')
   } finally {
     drafting.value = false
@@ -226,7 +226,7 @@ async function polish() {
     if (result.aiGenerated) {
       content.value = result.content
     }
-    aiNotice.value = `${result.notice}（模型：${result.model}）`
+    aiNotice.value = `${result.notice}（模型：${modelLabel(result.model)}）`
     ElMessage.success(result.aiGenerated ? '已润色' : '已做本地格式整理')
   } finally {
     polishing.value = false

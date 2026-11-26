@@ -81,7 +81,9 @@ public class AiAssignmentService {
             if (result != null) {
                 candidates = result.candidates();
                 aiGenerated = result.applied();
-                model = textLlmClient.model();
+                if (aiGenerated) {
+                    model = textLlmClient.model();
+                }
             }
         }
         candidates = markRecommended(candidates);
@@ -97,7 +99,9 @@ public class AiAssignmentService {
 
         String notice = aiGenerated
                 ? "AI 分析与推荐仅为辅助，最终指派由老师确认；忙碌学生仍可指派，但需要二次确认"
-                : "未配置大模型 API Key，已用本地规则根据档案与可用时间给出参考，可在配置 AI_API_KEY 后再看 AI 分析";
+                : (textLlmClient.available()
+                ? "大模型这次没有返回可用的分析结果，已改用本地规则（依据档案与可用时间）给出参考"
+                : "未配置大模型 API Key，已用本地规则根据档案与可用时间给出参考，可在配置 AI_API_KEY 后再看 AI 分析");
         return new Vos.AssignmentPlanVO(node.getId(),
                 activity == null ? "未知活动" : activity.getTitle(), node.getName(), start, end,
                 analysis.summary(), analysis.keyPoints(), analysis.requiredSkills(),

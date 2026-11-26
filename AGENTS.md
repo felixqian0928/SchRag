@@ -1,0 +1,51 @@
+# AGENTS.md
+
+## 运行项目：固定用 Docker Compose 完整形态
+
+用户要求「打开运行项目」时，一律使用仓库根目录的 `docker-compose.yml` 完整形态
+（MySQL 8.0 + Redis 7 + Python RAG 服务 + Spring Boot 后端 + Nginx 前端），
+**不要**退回 H2 `dev` profile 或 `npm run dev` 的开发模式。
+
+```bash
+docker compose up -d --build     # 启动（带构建，保证镜像与当前代码一致）
+docker compose ps                # 查看状态
+docker compose down              # 停止，保留数据卷
+docker compose logs -f backend   # 排查后端问题
+```
+
+- 前置：Docker Desktop 未运行会报 `npipe:////./pipe/dockerDesktopLinuxEngine` 连不上。
+  先执行 `cmd //c start "" "C:\Program Files\Docker\Docker\Docker Desktop.exe"`，
+  再轮询 `docker info` 直到可用。
+- 端口：前端 `http://localhost`（80）、后端 `http://localhost:8080`、
+  Swagger `http://localhost:8080/swagger-ui.html`、RAG `http://localhost:8000/health`、
+  MySQL 映射 `3307`、Redis 映射 `6380`。启动前确认这些端口空闲。
+- 账号：`owner` / `admin` / `student` / `student2`，密码均 `123456`；组织邀请码 `CAMPUS2025`。
+- AI Key 走根目录 `.env`（已被 gitignore，不要读取或提交）；未配置时自动降级为本地规则/模板。
+
+## 本机 JDK
+
+系统 `JAVA_HOME` 指向 JDK 8，项目需要 17。宿主机上直接编译/运行后端时用
+`C:\Users\Lenovo\.jdks\ms-17.0.16`（Docker 构建在镜像内自带 JDK 17，不受影响）。
+
+## 改后端代码后怎么重建（Docker Hub 不可用时的退路）
+
+本机访问 Docker Hub 会超时（`auth.docker.io` 连接失败），`docker compose build` 拉不到
+`maven:3.9-eclipse-temurin-17`、`node:20-alpine` 这两个构建阶段镜像，会直接报
+`failed to fetch anonymous token`。已验证可用的替代路径：
+
+```bash
+# 1) 宿主机编译（Maven 3.6.3，~/.m2 已缓存依赖，走阿里云镜像）
+cd backend
+JAVA_HOME="C:/Users/Lenovo/.jdks/ms-17.0.16" \
+  /e/apache-maven-3.6.3/apache-maven-3.6.3/bin/mvn -B -DskipTests package
+
+# 2) 用运行态基础镜像（本地已有 eclipse-temurin:17-jre）打运行镜像
+#    临时 Dockerfile：FROM eclipse-temurin:17-jre，COPY target/campus-media.jar app.jar
+docker build -t schrag-backend:latest .
+
+# 3) 只重建后端容器
+cd .. && docker compose up -d --force-recreate --no-deps backend
+```
+
+前端改动同理：本地 `npm run build` 后，用 `nginx:alpine` 基础镜像把 `dist/` 打进去。
+等 Docker Hub 恢复（或配好镜像加速器）后，再回到标准的 `docker compose up -d --build`。
