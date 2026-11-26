@@ -28,7 +28,8 @@ public class ProfileController {
     public record SkillRequest(String name, Integer proficiency) {
     }
 
-    public record ProfileRequest(String gender, String studentNo, String college, String specialties,
+    public record ProfileRequest(String gender, String studentNo, String college, String major, String className,
+                                 String specialties,
                                  List<String> workIntents, BigDecimal dailyHours,
                                  LocalDate availableFrom, LocalDate availableTo,
                                  String workExperience, List<SkillRequest> skills) {
@@ -69,7 +70,8 @@ public class ProfileController {
                 .map(skill -> new MemberService.SkillInput(skill.name(), skill.proficiency()))
                 .toList();
         MemberService.ProfileInput input = new MemberService.ProfileInput(request.gender(),
-                request.studentNo(), request.college(), request.specialties(), request.workIntents(),
+                request.studentNo(), request.college(), request.major(), request.className(),
+                request.specialties(), request.workIntents(),
                 request.dailyHours(), request.availableFrom(), request.availableTo(),
                 request.workExperience(), skills);
         return ApiResponse.ok(memberService.save(SecurityUtils.currentUserId(), input, SecurityUtils.currentUser()));

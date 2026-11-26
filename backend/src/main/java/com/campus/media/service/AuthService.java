@@ -43,12 +43,13 @@ public class AuthService {
     }
 
     /**
-     * 学生自助注册：填姓名、性别、学号/工号、学院，可选头像。
+     * 自助注册：可选身份（学生 / 老师），老师注册后并不自动拥有管理权限。
      * 注册后 joinStatus=PENDING，需要用组织邀请码申请加入，审批通过后才算正式成员。
      */
     @Transactional
-    public Vos.UserVO register(String username, String rawPassword, String realName, String gender,
-                               String studentNo, String college, MultipartFile avatar) {
+    public Vos.UserVO register(String username, String rawPassword, String realName, String roleValue,
+                               String gender, String studentNo, String college, String major, String className,
+                               MultipartFile avatar) {
         String name = username == null ? "" : username.trim();
         if (name.length() < 3 || name.length() > 32) {
             throw new BusinessException("账号长度需在 3-32 个字符之间");
@@ -59,9 +60,18 @@ public class AuthService {
         if (!StringUtils.hasText(realName)) {
             throw new BusinessException("请填写真实姓名");
         }
+        Role role = StringUtils.hasText(roleValue) ? Role.of(roleValue) : Role.STUDENT;
+        if (role == Role.OWNER) {
+            throw new BusinessException("拥有者身份不能自助注册");
+        }
         String genderValue = StringUtils.hasText(gender) ? gender.trim().toUpperCase(Locale.ROOT) : "UNKNOWN";
         if (!GENDERS.contains(genderValue)) {
             throw new BusinessException("性别取值不合法");
+        }
+        if (role == Role.STUDENT) {
+            if (!StringUtils.hasText(major) || !StringUtils.hasText(className)) {
+                throw new BusinessException("学生注册需要填写专业与班级");
+            }
         }
         Long exists = userMapper.selectCount(new LambdaQueryWrapper<SysUser>().eq(SysUser::getUsername, name));
         if (exists != null && exists > 0) {
@@ -71,12 +81,15 @@ public class AuthService {
         user.setUsername(name);
         user.setPassword(passwordEncoder.encode(rawPassword));
         user.setRealName(realName.trim());
-        // 自助注册只能是普通学生，教师/管理员身份由拥有者授予
-        user.setRole(Role.STUDENT.name());
+        // 自助注册只有身份，没有管理权限；管理员权限由拥有者授予
+        user.setRole(role.name());
+        user.setAdminFlag(0);
         user.setStatus(1);
         user.setGender(genderValue);
         user.setStudentNo(trimTo(studentNo, 40));
         user.setCollege(trimTo(college, 80));
+        user.setMajor(trimTo(major, 80));
+        user.setClassName(trimTo(className, 80));
         user.setWorkStatus(SysUser.WORK_STATUS_WORKING);
         user.setJoinStatus(SysUser.JOIN_PENDING);
         if (avatar != null && !avatar.isEmpty()) {
@@ -103,7 +116,8 @@ public class AuthService {
             throw new BusinessException(403, "账号已被停用，请联系管理员");
         }
         Role role = Role.of(user.getRole());
-        AuthUser authUser = new AuthUser(user.getId(), user.getUsername(), user.getRealName(), role);
+        AuthUser authUser = new AuthUser(user.getId(), user.getUsername(), user.getRealName(), role,
+                user.adminGranted());
         return new LoginResult(jwtService.issue(authUser), userService.toVo(user));
     }
 

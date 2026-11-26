@@ -15,7 +15,8 @@ export const authApi = {
 
 export const userApi = {
   list: (params?: { role?: string; keyword?: string }) => api.get<UserVO[]>('/users', params),
-  changeRole: (id: number, role: string) => api.patch<UserVO>(`/users/${id}/role`, { role })
+  changeRole: (id: number, role: string) => api.patch<UserVO>(`/users/${id}/role`, { role }),
+  changeAdmin: (id: number, admin: boolean) => api.patch<UserVO>(`/users/${id}/admin`, { admin })
 }
 
 export const profileApi = {
@@ -23,7 +24,8 @@ export const profileApi = {
   detail: (userId: number) => api.get<MemberProfileVO>(`/profile/${userId}`),
   members: (keyword?: string) => api.get<MemberProfileVO[]>('/profile/members', { keyword }),
   save: (data: {
-    gender?: string; studentNo?: string; college?: string; specialties?: string
+    gender?: string; studentNo?: string; college?: string; major?: string; className?: string
+    specialties?: string
     workIntents?: string[]; dailyHours?: number; availableFrom?: string; availableTo?: string
     workExperience?: string; skills?: Array<{ name: string; proficiency: number }>
   }) => api.put<MemberProfileVO>('/profile', data),
@@ -89,7 +91,7 @@ export const materialApi = {
   detail: (id: number) => api.get<MaterialVO>(`/materials/${id}`),
   versions: (id: number) => api.get<VersionVO[]>(`/materials/${id}/versions`),
   reviews: (id: number) => api.get<ReviewVO[]>(`/materials/${id}/reviews`),
-  submit: (form: FormData) => api.upload<MaterialVO>('/materials', form),
+  submit: (form: FormData) => api.upload<MaterialVO[]>('/materials', form),
   submitForReview: (id: number) => api.post<MaterialVO>(`/materials/${id}/submit`),
   resubmit: (id: number, form: FormData) => api.upload<MaterialVO>(`/materials/${id}/resubmit`, form),
   review: (id: number, result: 'APPROVED' | 'REJECTED', reason?: string) =>

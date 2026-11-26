@@ -206,10 +206,11 @@ public class OrgService {
         return toVo(application, applicant, viewer.realName());
     }
 
+    /** 加入申请要通知到"具备管理权限的人"：拥有者 + 被授予管理员权限的账号（老师或学生都算） */
     private List<SysUser> reviewers() {
         return userMapper.selectList(new LambdaQueryWrapper<SysUser>()
                 .eq(SysUser::getStatus, 1)
-                .in(SysUser::getRole, List.of(Role.OWNER.name(), Role.ADMIN.name())));
+                .and(w -> w.eq(SysUser::getAdminFlag, 1).or().eq(SysUser::getRole, Role.OWNER.name())));
     }
 
     private String reviewerName(Long reviewerId) {
@@ -224,9 +225,12 @@ public class OrgService {
         return new Vos.JoinApplicationVO(application.getId(), application.getUserId(),
                 user == null ? null : user.getUsername(),
                 user == null ? null : user.getRealName(),
+                user == null ? null : user.getRole(),
                 user == null ? null : user.getGender(),
                 user == null ? null : user.getStudentNo(),
                 user == null ? null : user.getCollege(),
+                user == null ? null : user.getMajor(),
+                user == null ? null : user.getClassName(),
                 user == null ? null : user.getAvatarPath(),
                 application.getInviteCode(), application.getStatus(), application.getApplyRemark(),
                 application.getReviewReason(), reviewerName, application.getReviewedAt(),

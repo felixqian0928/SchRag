@@ -14,7 +14,8 @@ public final class Vos {
     }
 
     public record UserVO(Long id, String username, String realName, String role, Integer status,
-                         String gender, String studentNo, String college, String avatarPath,
+                         String gender, String studentNo, String college, String major, String className,
+                         boolean admin, String avatarPath,
                          String workStatus, String joinStatus, boolean profileCompleted,
                          LocalDateTime createdAt) {
     }
@@ -29,8 +30,9 @@ public final class Vos {
      * 成员档案：基础信息来自 sys_user，画像部分来自 member_profile / member_skill，
      * tags 是把档案提炼成的可指派标签。
      */
-    public record MemberProfileVO(Long userId, String username, String realName, String role,
-                                  String gender, String studentNo, String college, String avatarPath,
+    public record MemberProfileVO(Long userId, String username, String realName, String role, boolean admin,
+                                  String gender, String studentNo, String college, String major, String className,
+                                  String avatarPath,
                                   String workStatus, String joinStatus,
                                   String specialties, List<String> workIntents,
                                   BigDecimal dailyHours, LocalDate availableFrom, LocalDate availableTo,
@@ -41,8 +43,9 @@ public final class Vos {
     public record InviteVO(String orgName, String inviteCode) {
     }
 
-    public record JoinApplicationVO(Long id, Long userId, String username, String realName, String gender,
-                                    String studentNo, String college, String avatarPath,
+    public record JoinApplicationVO(Long id, Long userId, String username, String realName, String role,
+                                    String gender, String studentNo, String college, String major, String className,
+                                    String avatarPath,
                                     String inviteCode, String status, String applyRemark, String reviewReason,
                                     String reviewerName, LocalDateTime reviewedAt, LocalDateTime createdAt) {
     }
@@ -53,11 +56,12 @@ public final class Vos {
 
     /**
      * 可指派候选人。availability：IDLE 空闲（绿）/ BUSY 忙碌（红）/ OFF 不工作（灰）。
+     * assigned=true 表示已经在当前节点的工作队伍里，界面上给"已指派"标识而不是指派按钮。
      */
     public record CandidateVO(Long userId, String realName, String username, String avatarPath,
                               String workStatus, String availability, String availabilityText,
                               List<String> tags, List<String> conflictNodes, int matchScore,
-                              String aiComment, boolean recommended) {
+                              String aiComment, boolean recommended, boolean assigned) {
     }
 
     /**

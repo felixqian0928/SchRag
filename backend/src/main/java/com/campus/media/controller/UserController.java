@@ -24,6 +24,9 @@ public class UserController {
     public record ChangeRoleRequest(@NotBlank(message = "角色不能为空") String role) {
     }
 
+    public record ChangeAdminRequest(boolean admin) {
+    }
+
     private final UserService userService;
 
     public UserController(UserService userService) {
@@ -43,5 +46,12 @@ public class UserController {
     public ApiResponse<Vos.UserVO> changeRole(@PathVariable Long id,
                                               @Valid @RequestBody ChangeRoleRequest request) {
         return ApiResponse.ok(userService.changeRole(id, request.role(), SecurityUtils.currentUser()));
+    }
+
+    /** 授予/撤销管理员权限：与身份独立，学生也可以被授予 */
+    @PatchMapping("/{id}/admin")
+    public ApiResponse<Vos.UserVO> changeAdmin(@PathVariable Long id,
+                                               @RequestBody ChangeAdminRequest request) {
+        return ApiResponse.ok(userService.changeAdmin(id, request.admin(), SecurityUtils.currentUser()));
     }
 }

@@ -23,7 +23,8 @@
         <div>
           <div class="profile-name">{{ profile.realName }}</div>
           <div class="muted">
-            {{ profile.college || '未填写学院' }} · {{ profile.studentNo || '未填写学号' }} ·
+            {{ profile.college || '未填写学院' }} · {{ profile.major || '未填写专业' }} ·
+            {{ profile.className || '未填写班级' }} · {{ profile.studentNo || '未填写学号' }} ·
             {{ genderText[profile.gender || 'UNKNOWN'] }}
           </div>
         </div>
@@ -58,6 +59,8 @@ function onSaved(saved: MemberProfileVO) {
     store.user.profileCompleted = saved.profileCompleted
     store.user.studentNo = saved.studentNo
     store.user.college = saved.college
+    store.user.major = saved.major
+    store.user.className = saved.className
     store.user.gender = saved.gender
   }
 }

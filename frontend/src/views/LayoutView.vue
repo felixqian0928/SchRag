@@ -37,7 +37,7 @@
         <el-menu-item index="/notifications">
           <el-icon><Bell /></el-icon>
           <span>通知中心</span>
-          <el-badge v-if="store.unread > 0" :value="store.unread" :max="99" class="menu-badge" />
+          <el-badge v-if="store.unread > 0" is-dot class="menu-badge" />
         </el-menu-item>
         <el-menu-item index="/profile">
           <el-icon><User /></el-icon>
@@ -46,10 +46,6 @@
         <el-menu-item v-if="store.canManage" index="/members">
           <el-icon><UserFilled /></el-icon>
           <span>组织与成员</span>
-        </el-menu-item>
-        <el-menu-item v-if="store.isOwner" index="/users">
-          <el-icon><Key /></el-icon>
-          <span>用户与角色</span>
         </el-menu-item>
       </el-menu>
     </el-aside>
@@ -60,6 +56,7 @@
           <el-tag v-if="store.user" :type="roleType[store.user.role] as any" effect="plain">
             {{ roleText[store.user.role] }}
           </el-tag>
+          <el-tag v-if="store.canManage && !store.isOwner" type="warning" effect="dark">管理员</el-tag>
           <span class="muted">素材必须审批通过才进正式素材库，AI 只提供建议</span>
         </div>
         <div class="header-right">

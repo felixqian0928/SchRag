@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -80,11 +81,20 @@ public class MaterialController {
     }
 
     @PostMapping(consumes = "multipart/form-data")
-    public ApiResponse<Vos.MaterialVO> upload(@RequestParam Long workNodeId,
-                                              @RequestParam String title,
-                                              @RequestParam(required = false) String description,
-                                              @RequestPart("file") MultipartFile file) {
-        return ApiResponse.ok(materialService.saveDraft(workNodeId, title, description, file,
+    public ApiResponse<List<Vos.MaterialVO>> upload(@RequestParam Long workNodeId,
+                                                    @RequestParam String title,
+                                                    @RequestParam(required = false) String description,
+                                                    @RequestPart(value = "files", required = false)
+                                                    List<MultipartFile> files,
+                                                    @RequestPart(value = "file", required = false) MultipartFile file) {
+        List<MultipartFile> all = new ArrayList<>();
+        if (files != null) {
+            all.addAll(files);
+        }
+        if (file != null && !file.isEmpty()) {
+            all.add(file);
+        }
+        return ApiResponse.ok(materialService.saveDrafts(workNodeId, title, description, all,
                 SecurityUtils.currentUser()));
     }
 

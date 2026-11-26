@@ -11,7 +11,8 @@ export const useUserStore = defineStore('user', () => {
   const unread = ref(0)
   const loading = ref(false)
 
-  const canManage = computed(() => user.value?.role === 'OWNER' || user.value?.role === 'ADMIN')
+  const canManage = computed(() => user.value?.role === 'OWNER' || user.value?.admin === true)
+  const isTeacher = computed(() => user.value?.role === 'OWNER' || user.value?.role === 'TEACHER')
   const isOwner = computed(() => user.value?.role === 'OWNER')
   const isStudent = computed(() => user.value?.role === 'STUDENT')
   const displayName = computed(() => user.value?.realName || '')
@@ -58,5 +59,8 @@ export const useUserStore = defineStore('user', () => {
     localStorage.removeItem(TOKEN_KEY)
   }
 
-  return { token, user, unread, loading, canManage, isOwner, isStudent, displayName, login, fetchMe, refreshUnread, logout }
+  return {
+    token, user, unread, loading, canManage, isOwner, isTeacher, isStudent, displayName,
+    login, fetchMe, refreshUnread, logout
+  }
 })

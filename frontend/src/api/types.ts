@@ -1,4 +1,4 @@
-export type Role = 'OWNER' | 'ADMIN' | 'STUDENT'
+export type Role = 'OWNER' | 'TEACHER' | 'STUDENT'
 export type MaterialStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'ARCHIVED'
 export type ArticleStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED'
 export type WorkStatus = 'WORKING' | 'OFF'
@@ -14,6 +14,9 @@ export interface UserVO {
   gender?: string
   studentNo?: string
   college?: string
+  major?: string
+  className?: string
+  admin: boolean
   avatarPath?: string
   workStatus: WorkStatus
   joinStatus: JoinStatus
@@ -36,9 +39,12 @@ export interface MemberProfileVO {
   username: string
   realName: string
   role: Role
+  admin: boolean
   gender?: string
   studentNo?: string
   college?: string
+  major?: string
+  className?: string
   avatarPath?: string
   workStatus: WorkStatus
   joinStatus: JoinStatus
@@ -74,6 +80,7 @@ export interface CandidateVO {
   matchScore: number
   aiComment: string
   recommended: boolean
+  assigned: boolean
 }
 
 export interface AssignmentPlanVO {
@@ -101,9 +108,12 @@ export interface JoinApplicationVO {
   userId: number
   username?: string
   realName?: string
+  role?: Role
   gender?: string
   studentNo?: string
   college?: string
+  major?: string
+  className?: string
   avatarPath?: string
   inviteCode: string
   status: 'PENDING' | 'APPROVED' | 'REJECTED'

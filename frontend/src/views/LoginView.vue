@@ -30,8 +30,19 @@
           </div>
         </el-tab-pane>
 
-        <el-tab-pane label="学生注册" name="register">
+        <el-tab-pane label="注册账号" name="register">
           <el-form :model="registerForm" label-position="top" @submit.prevent>
+            <el-form-item label="注册身份">
+              <el-radio-group v-model="registerForm.role" size="large">
+                <el-radio-button label="STUDENT">学生</el-radio-button>
+                <el-radio-button label="TEACHER">老师</el-radio-button>
+              </el-radio-group>
+              <span class="muted" style="margin-left: 10px; font-size: 12px">
+                {{ registerForm.role === 'TEACHER'
+                  ? '老师默认没有管理权限，需要拥有者另外授予'
+                  : '学生被授予管理员权限后也能审批与管理部门' }}
+              </span>
+            </el-form-item>
             <div class="avatar-row">
               <el-upload :auto-upload="false" :show-file-list="false" accept="image/*" :on-change="onAvatarChange">
                 <el-avatar :size="60" :src="avatarPreview">
@@ -70,6 +81,19 @@
               <el-input v-model="registerForm.college" size="large" placeholder="例如 新闻传播学院" />
             </el-form-item>
 
+            <el-row :gutter="12">
+              <el-col :span="12">
+                <el-form-item :label="registerForm.role === 'STUDENT' ? '专业（必填）' : '所授专业'">
+                  <el-input v-model="registerForm.major" size="large" placeholder="例如 广播电视编导" />
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item :label="registerForm.role === 'STUDENT' ? '班级（必填）' : '所带班级'">
+                  <el-input v-model="registerForm.className" size="large" placeholder="例如 编导2301" />
+                </el-form-item>
+              </el-col>
+            </el-row>
+
             <el-form-item label="密码">
               <el-input v-model="registerForm.password" size="large" type="password" show-password placeholder="至少 6 位" />
             </el-form-item>
@@ -78,7 +102,7 @@
             </el-button>
           </el-form>
           <div class="muted" style="margin-top: 12px; line-height: 1.7">
-            自助注册账号默认为普通学生，注册后需用组织邀请码申请加入，审核通过后才算正式成员。
+            自助注册只决定身份（学生 / 老师），不决定权限；注册后需用组织邀请码申请加入，审核通过后才算正式成员。
           </div>
         </el-tab-pane>
       </el-tabs>
@@ -101,7 +125,8 @@ const tab = ref('login')
 const registering = ref(false)
 const loginForm = reactive({ username: 'owner', password: '123456' })
 const registerForm = reactive({
-  username: '', realName: '', password: '', gender: 'MALE', studentNo: '', college: ''
+  username: '', realName: '', password: '', role: 'STUDENT' as 'STUDENT' | 'TEACHER',
+  gender: 'MALE', studentNo: '', college: '', major: '', className: ''
 })
 const avatarFile = ref<File | null>(null)
 const avatarPreview = ref('')
@@ -124,7 +149,7 @@ async function doLogin() {
   try {
     await store.login(loginForm.username.trim(), loginForm.password)
     ElMessage.success(`欢迎回来，${store.displayName}`)
-    if (store.user?.role === 'STUDENT' && store.user.joinStatus !== 'ACTIVE') {
+    if (store.user && store.user.role !== 'OWNER' && store.user.joinStatus !== 'ACTIVE') {
       router.replace('/join')
       return
     }
@@ -141,16 +166,25 @@ async function doRegister() {
     return
   }
   if (!registerForm.studentNo.trim() || !registerForm.college.trim()) {
-    ElMessage.warning('请填写学号/工号与所属二级学院')
+    ElMessage.warning(registerForm.role === 'STUDENT'
+      ? '请填写学号与所属二级学院'
+      : '请填写工号与所属学院')
+    return
+  }
+  if (registerForm.role === 'STUDENT' && (!registerForm.major.trim() || !registerForm.className.trim())) {
+    ElMessage.warning('学生注册需要填写专业与班级')
     return
   }
   const form = new FormData()
   form.append('username', registerForm.username.trim())
   form.append('password', registerForm.password)
   form.append('realName', registerForm.realName.trim())
+  form.append('role', registerForm.role)
   form.append('gender', registerForm.gender)
   form.append('studentNo', registerForm.studentNo.trim())
   form.append('college', registerForm.college.trim())
+  if (registerForm.major.trim()) form.append('major', registerForm.major.trim())
+  if (registerForm.className.trim()) form.append('className', registerForm.className.trim())
   if (avatarFile.value) form.append('avatar', avatarFile.value)
 
   registering.value = true

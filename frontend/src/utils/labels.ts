@@ -50,13 +50,13 @@ export const nodeTypeText: Record<string, string> = {
 
 export const roleText: Record<string, string> = {
   OWNER: '拥有者',
-  ADMIN: '管理员',
-  STUDENT: '普通学生'
+  TEACHER: '老师',
+  STUDENT: '学生'
 }
 
 export const roleType: Record<string, string> = {
   OWNER: 'danger',
-  ADMIN: 'warning',
+  TEACHER: 'warning',
   STUDENT: 'info'
 }
 

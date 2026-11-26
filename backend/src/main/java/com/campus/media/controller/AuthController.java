@@ -34,7 +34,8 @@ public class AuthController {
 
     public record RegisterRequest(@NotBlank(message = "账号不能为空") String username,
                                   @NotBlank(message = "密码不能为空") @Size(min = 6, message = "密码至少 6 位") String password,
-                                  @NotBlank(message = "姓名不能为空") String realName) {
+                                  @NotBlank(message = "姓名不能为空") String realName,
+                                  String role, String major, String className) {
     }
 
     public record LoginRequest(@NotBlank(message = "账号不能为空") String username,
@@ -62,11 +63,11 @@ public class AuthController {
     @PostMapping("/register")
     public ApiResponse<Vos.UserVO> register(@Valid @RequestBody RegisterRequest request) {
         return ApiResponse.ok(authService.register(request.username(), request.password(), request.realName(),
-                null, null, null, null));
+                request.role(), null, null, null, request.major(), request.className(), null));
     }
 
     /**
-     * 学生注册：除账号密码外还要填姓名、性别、学号/工号、学院，并可选上传头像。
+     * 注册：可选身份（学生 / 老师）+ 姓名、性别、学号/工号、学院，学生还要填专业与班级，可选上传头像。
      * 注册后为"待加入组织"状态，需用组织邀请码申请加入，审批通过才算正式成员。
      */
     @PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -74,11 +75,15 @@ public class AuthController {
             @RequestParam String username,
             @RequestParam String password,
             @RequestParam String realName,
+            @RequestParam(required = false) String role,
             @RequestParam(required = false) String gender,
             @RequestParam(required = false) String studentNo,
             @RequestParam(required = false) String college,
+            @RequestParam(required = false) String major,
+            @RequestParam(required = false) String className,
             @RequestPart(value = "avatar", required = false) MultipartFile avatar) {
-        return ApiResponse.ok(authService.register(username, password, realName, gender, studentNo, college, avatar));
+        return ApiResponse.ok(authService.register(username, password, realName, role, gender, studentNo,
+                college, major, className, avatar));
     }
 
     @PostMapping("/login")

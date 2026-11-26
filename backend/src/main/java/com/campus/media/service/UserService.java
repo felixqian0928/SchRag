@@ -38,7 +38,8 @@ public class UserService {
     public static Vos.UserVO toVo(SysUser user, boolean profileCompleted) {
         return new Vos.UserVO(user.getId(), user.getUsername(), user.getRealName(), user.getRole(),
                 user.getStatus(), user.getGender(), user.getStudentNo(), user.getCollege(),
-                user.getAvatarPath(), user.getWorkStatus(), user.getJoinStatus(), profileCompleted,
+                user.getMajor(), user.getClassName(), user.adminGranted(), user.getAvatarPath(),
+                user.getWorkStatus(), user.getJoinStatus(), profileCompleted,
                 user.getCreatedAt());
     }
 
@@ -63,11 +64,12 @@ public class UserService {
     }
 
     /**
-     * 拥有者赋予/撤销管理员身份。角色变更只影响之后的操作，历史审批记录保持原样。
+     * 拥有者变更某个账号的身份（学生 ↔ 老师）。身份改完不代表有管理权限，权限另走 changeAdmin。
+     * 角色变更只影响之后的操作，历史审批记录保持原样。
      */
     @Transactional
     public Vos.UserVO changeRole(Long targetUserId, String newRoleValue, AuthUser operator) {
-        permissionService.requireOwner(operator, "变更用户角色");
+        permissionService.requireOwner(operator, "变更用户身份");
         Role newRole = Role.of(newRoleValue);
         if (newRole == Role.OWNER) {
             throw new BusinessException("拥有者身份不可通过此接口授予，系统仅有一个拥有者");
@@ -75,12 +77,15 @@ public class UserService {
         SysUser target = require(targetUserId);
         Role oldRole = Role.of(target.getRole());
         if (oldRole == Role.OWNER) {
-            throw new BusinessException("不能变更拥有者的角色");
+            throw new BusinessException("不能变更拥有者的身份");
         }
         if (oldRole == newRole) {
             return toVo(target);
         }
         target.setRole(newRole.name());
+        if (newRole == Role.STUDENT) {
+            target.setAdminFlag(0);
+        }
         userMapper.updateById(target);
 
         RoleChangeLog log = new RoleChangeLog();
@@ -90,7 +95,39 @@ public class UserService {
         log.setOperatorId(operator.id());
         roleChangeLogMapper.insert(log);
 
-        String content = "你的角色已由 " + roleLabel(oldRole) + " 变更为 " + roleLabel(newRole);
+        String content = "你的身份已由 " + roleLabel(oldRole) + " 变更为 " + roleLabel(newRole);
+        notificationService.notify(target.getId(), Notification.TYPE_ROLE_CHANGED, target.getId(), "USER",
+                content, "VIEW_PROFILE");
+        return toVo(target);
+    }
+
+    /**
+     * 拥有者授予/撤销管理员权限。身份是学生还是老师都可以授予，撤销后回到没有管理权限的状态。
+     */
+    @Transactional
+    public Vos.UserVO changeAdmin(Long targetUserId, boolean admin, AuthUser operator) {
+        permissionService.requireOwner(operator, "变更管理员权限");
+        SysUser target = require(targetUserId);
+        Role role = Role.of(target.getRole());
+        if (role == Role.OWNER) {
+            throw new BusinessException("拥有者本身就是最高权限，无需授予或撤销");
+        }
+        if (target.adminGranted() == admin) {
+            return toVo(target);
+        }
+        target.setAdminFlag(admin ? 1 : 0);
+        userMapper.updateById(target);
+
+        RoleChangeLog log = new RoleChangeLog();
+        log.setUserId(target.getId());
+        log.setFromRole(admin ? "MEMBER" : "ADMIN");
+        log.setToRole(admin ? "ADMIN" : "MEMBER");
+        log.setOperatorId(operator.id());
+        roleChangeLogMapper.insert(log);
+
+        String content = admin
+                ? "你已被授予管理员权限，可以审批素材/稿件并管理成员"
+                : "你的管理员权限已被撤销，恢复为普通成员";
         notificationService.notify(target.getId(), Notification.TYPE_ROLE_CHANGED, target.getId(), "USER",
                 content, "VIEW_PROFILE");
         return toVo(target);
@@ -99,8 +136,8 @@ public class UserService {
     public String roleLabel(Role role) {
         return switch (role) {
             case OWNER -> "拥有者";
-            case ADMIN -> "管理员";
-            case STUDENT -> "普通学生";
+            case TEACHER -> "老师";
+            case STUDENT -> "学生";
         };
     }
 }

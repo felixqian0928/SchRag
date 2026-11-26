@@ -47,14 +47,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 SysUser user = userMapper.selectById(claims.id());
                 if (user != null && Integer.valueOf(1).equals(user.getStatus())) {
                     Role role = Role.of(user.getRole());
-                    AuthUser authUser = new AuthUser(user.getId(), user.getUsername(), user.getRealName(), role);
+                    boolean admin = Integer.valueOf(1).equals(user.getAdminFlag());
+                    AuthUser authUser = new AuthUser(user.getId(), user.getUsername(), user.getRealName(), role, admin);
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(authUser, null,
                                     List.of(new SimpleGrantedAuthority(role.authority())));
                     SecurityContextHolder.getContext().setAuthentication(authentication);
 
-                    // 学生未加入组织时，除加入申请相关接口外一律拦截，避免绕过前端直接调业务接口
-                    if (role == Role.STUDENT && !SysUser.JOIN_ACTIVE.equals(user.getJoinStatus())
+                    // 还没正式加入组织的人（学生和老师都一样），除加入申请相关接口外一律拦截
+                    if (role != Role.OWNER && !SysUser.JOIN_ACTIVE.equals(user.getJoinStatus())
                             && !joinAllowed(request.getRequestURI())) {
                         writeJson(response, 403, "请先用组织邀请码申请加入，审批通过后再使用其他功能");
                         return;

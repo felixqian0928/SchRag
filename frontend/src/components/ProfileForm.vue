@@ -18,8 +18,21 @@
         </el-col>
       </el-row>
 
-      <el-form-item label="所属二级学院" required>
-        <el-input v-model="form.college" placeholder="例如 新闻传播学院" maxlength="80" />
+      <el-row :gutter="16">
+        <el-col :span="12">
+          <el-form-item label="所属二级学院" required>
+            <el-input v-model="form.college" placeholder="例如 新闻传播学院" maxlength="80" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="专业" required>
+            <el-input v-model="form.major" placeholder="例如 广播电视编导" maxlength="80" />
+          </el-form-item>
+        </el-col>
+      </el-row>
+
+      <el-form-item label="班级" required>
+        <el-input v-model="form.className" placeholder="例如 编导2301" maxlength="80" />
       </el-form-item>
 
       <el-form-item label="个人特长">
@@ -98,6 +111,8 @@ const intentOptions = workIntentOptions
 const form = reactive({
   studentNo: '',
   college: '',
+  major: '',
+  className: '',
   gender: 'MALE',
   specialties: '',
   workIntents: [] as string[],
@@ -112,6 +127,8 @@ function fill(profile: MemberProfileVO | null | undefined) {
   if (!profile) return
   form.studentNo = profile.studentNo || ''
   form.college = profile.college || ''
+  form.major = profile.major || ''
+  form.className = profile.className || ''
   form.gender = profile.gender && profile.gender !== 'UNKNOWN' ? profile.gender : 'MALE'
   form.specialties = profile.specialties || ''
   form.workIntents = [...(profile.workIntents || [])]
@@ -142,7 +159,7 @@ function monthToDate(month: string, endOfMonth: boolean) {
 }
 
 async function save() {
-  if (!form.studentNo.trim() || !form.college.trim()) {
+  if (!form.studentNo.trim() || !form.college.trim() || !form.major.trim() || !form.className.trim()) {
     ElMessage.warning('请填写学号/工号与所属二级学院')
     return
   }
@@ -165,6 +182,8 @@ async function save() {
       gender: form.gender,
       studentNo: form.studentNo.trim(),
       college: form.college.trim(),
+      major: form.major.trim(),
+      className: form.className.trim(),
       specialties: form.specialties.trim() || undefined,
       workIntents: form.workIntents,
       dailyHours: form.dailyHours,

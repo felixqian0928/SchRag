@@ -75,7 +75,11 @@
             <el-button v-if="store.canManage && activity && activity.status !== 'ARCHIVED'" text type="primary"
               size="small" @click="openNodeDialog(row)">编辑</el-button>
             <el-button v-if="canUpdate(row)" text size="small" @click="advance(row)">推进状态</el-button>
-            <el-button v-if="store.canManage && row.materialCount === 0" text type="danger" size="small"
+            <el-tooltip v-if="store.canManage && row.materialCount > 0"
+              content="该节点下已有素材，节点不能删除，可改为编辑或不派工" placement="top">
+              <span><el-button text type="danger" size="small" disabled>删除</el-button></span>
+            </el-tooltip>
+            <el-button v-else-if="store.canManage" text type="danger" size="small"
               @click="removeNode(row)">删除</el-button>
           </template>
         </el-table-column>
@@ -227,7 +231,8 @@
                 </template>
               </div>
             </div>
-            <el-button size="small" :type="candidate.availability === 'BUSY' ? 'warning' : 'primary'"
+            <el-tag v-if="candidate.assigned" size="small" type="info" effect="plain">已指派</el-tag>
+            <el-button v-else size="small" :type="candidate.availability === 'BUSY' ? 'warning' : 'primary'"
               plain @click="assign(candidate)">指派</el-button>
           </div>
         </div>
@@ -345,6 +350,9 @@ async function load() {
   nodes.value = nodeList
   materials.value = materialList
   articles.value = articleList
+  if (activeNode.value) {
+    activeNode.value = nodeList.find((node) => node.id === activeNode.value?.id) || activeNode.value
+  }
 }
 
 async function loadMembers() {

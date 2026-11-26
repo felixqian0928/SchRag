@@ -42,6 +42,9 @@ public class MaterialService {
                                 String fileType, String tag, String keyword) {
     }
 
+    /** 一次提交最多几个文件，防止误选上百个文件把存储和审批队列打满 */
+    private static final int MAX_BATCH_FILES = 20;
+
     private final MaterialMapper materialMapper;
     private final MaterialVersionMapper versionMapper;
     private final MaterialReviewMapper reviewMapper;
@@ -84,12 +87,21 @@ public class MaterialService {
     }
 
     /**
-     * 学生进入自己负责的节点上传素材：落文件 → 建草稿素材 → 建第 1 版版本记录。
-     * 草稿阶段用于 AI 识别与标签确认，确认后再调用 {@link #submitForReview} 进入审批。
+     * 一次提交多个文件：每个文件生成一份独立的素材草稿，标题按「标题 · 序号」编号，
+     * 原有文件名保留在 fileName 字段里。这样多张照片/多份文档可以一批传完，
+     * 后续 AI 打标、审批、版本管理仍然按单个素材走，逻辑不用变。
      */
     @Transactional
-    public Vos.MaterialVO saveDraft(Long workNodeId, String title, String description, MultipartFile file,
-                                    AuthUser operator) {
+    public List<Vos.MaterialVO> saveDrafts(Long workNodeId, String title, String description,
+                                           List<MultipartFile> files, AuthUser operator) {
+        List<MultipartFile> valid = files == null ? List.of()
+                : files.stream().filter(file -> file != null && !file.isEmpty()).toList();
+        if (valid.isEmpty()) {
+            throw new BusinessException("请选择要上传的文件");
+        }
+        if (valid.size() > MAX_BATCH_FILES) {
+            throw new BusinessException("一次最多上传 " + MAX_BATCH_FILES + " 个文件");
+        }
         WorkNode node = workNodeMapper.selectById(workNodeId);
         if (node == null) {
             throw BusinessException.notFound("工作节点不存在");
@@ -107,26 +119,31 @@ public class MaterialService {
         if (!StringUtils.hasText(title)) {
             throw new BusinessException("请填写素材标题");
         }
-        FileStorageService.StoredFile stored = fileStorageService.store(file);
 
-        Material material = new Material();
-        material.setActivityId(node.getActivityId());
-        material.setWorkNodeId(node.getId());
-        material.setUploaderId(operator.id());
-        material.setTitle(title.trim());
-        material.setFileType(stored.fileType());
-        material.setFilePath(stored.relativePath());
-        material.setFileName(stored.originalName());
-        material.setFileSize(stored.size());
-        material.setMimeType(stored.contentType());
-        material.setDescription(description);
-        material.setCurrentVersion(1);
-        material.setStatus(Material.STATUS_DRAFT);
-        materialMapper.insert(material);
+        boolean multi = valid.size() > 1;
+        List<Material> saved = new ArrayList<>();
+        for (int index = 0; index < valid.size(); index++) {
+            FileStorageService.StoredFile stored = fileStorageService.store(valid.get(index));
+            Material material = new Material();
+            material.setActivityId(node.getActivityId());
+            material.setWorkNodeId(node.getId());
+            material.setUploaderId(operator.id());
+            material.setTitle(multi ? title.trim() + " · " + (index + 1) : title.trim());
+            material.setFileType(stored.fileType());
+            material.setFilePath(stored.relativePath());
+            material.setFileName(stored.originalName());
+            material.setFileSize(stored.size());
+            material.setMimeType(stored.contentType());
+            material.setDescription(description);
+            material.setCurrentVersion(1);
+            material.setStatus(Material.STATUS_DRAFT);
+            materialMapper.insert(material);
 
-        saveVersion(material, 1, stored.relativePath(), stored.originalName(), stored.size(),
-                stored.contentType(), description, "首次上传", operator.id());
-        return toVos(List.of(material)).get(0);
+            saveVersion(material, 1, stored.relativePath(), stored.originalName(), stored.size(),
+                    stored.contentType(), description, "首次上传", operator.id());
+            saved.add(material);
+        }
+        return toVos(saved);
     }
 
     /**

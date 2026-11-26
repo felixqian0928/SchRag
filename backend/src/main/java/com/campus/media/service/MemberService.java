@@ -40,8 +40,8 @@ public class MemberService {
     public record SkillInput(String name, Integer proficiency) {
     }
 
-    public record ProfileInput(String gender, String studentNo, String college, String specialties,
-                               List<String> workIntents, BigDecimal dailyHours,
+    public record ProfileInput(String gender, String studentNo, String college, String major, String className,
+                               String specialties, List<String> workIntents, BigDecimal dailyHours,
                                LocalDate availableFrom, LocalDate availableTo,
                                String workExperience, List<SkillInput> skills) {
     }
@@ -101,9 +101,9 @@ public class MemberService {
 
     public List<Vos.MemberProfileVO> list(String keyword) {
         LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<SysUser>()
-                .eq(SysUser::getRole, Role.STUDENT.name())
                 .eq(SysUser::getJoinStatus, SysUser.JOIN_ACTIVE)
                 .eq(SysUser::getStatus, 1)
+                .orderByAsc(SysUser::getRole)
                 .orderByAsc(SysUser::getId);
         if (StringUtils.hasText(keyword)) {
             String kw = keyword.trim();
@@ -132,6 +132,12 @@ public class MemberService {
         }
         if (input.college() != null) {
             user.setCollege(trimTo(input.college(), 80));
+        }
+        if (input.major() != null) {
+            user.setMajor(trimTo(input.major(), 80));
+        }
+        if (input.className() != null) {
+            user.setClassName(trimTo(input.className(), 80));
         }
         userMapper.updateById(user);
 
@@ -264,7 +270,8 @@ public class MemberService {
         List<Vos.SkillVO> skills = skillsOf(user.getId()).stream()
                 .map(skill -> new Vos.SkillVO(skill.getSkillName(), skill.getProficiency())).toList();
         return new Vos.MemberProfileVO(user.getId(), user.getUsername(), user.getRealName(), user.getRole(),
-                user.getGender(), user.getStudentNo(), user.getCollege(), user.getAvatarPath(),
+                user.adminGranted(), user.getGender(), user.getStudentNo(), user.getCollege(),
+                user.getMajor(), user.getClassName(), user.getAvatarPath(),
                 user.getWorkStatus(), user.getJoinStatus(),
                 profile == null ? null : profile.getSpecialties(),
                 profile == null ? List.of() : splitTokens(profile.getWorkIntents()),

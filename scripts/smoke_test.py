@@ -145,7 +145,9 @@ def main():
         "title": "舞台表演现场实拍",
         "description": "十佳歌手决赛舞台表演与观众席氛围",
     }, "file", "stage.png", png)
-    material = submitted.get("data", {})
+    # 上传接口现在支持一次多文件，返回的是素材列表
+    uploaded = submitted.get("data") or []
+    material = uploaded[0] if isinstance(uploaded, list) and uploaded else {}
     material_id = material.get("id")
     check("上传后为草稿状态", material.get("status"), "DRAFT")
 
@@ -254,11 +256,12 @@ def main():
     owner_node = call("POST", f"/activities/{activity_id}/nodes", owner, {
         "name": "拥有者自审节点", "type": "WRITING", "assigneeId": 1,
     }).get("data", {})
-    owner_material = upload("/materials", owner, {
+    owner_uploaded = upload("/materials", owner, {
         "workNodeId": owner_node.get("id"),
         "title": "拥有者提交的素材",
         "description": "用于验证管理员无权审批",
-    }, "file", "owner.png", png).get("data", {})
+    }, "file", "owner.png", png).get("data") or []
+    owner_material = owner_uploaded[0] if owner_uploaded else {}
     call("POST", f"/materials/{owner_material.get('id')}/submit", owner)
     admin_pending = call("GET", "/materials/pending", admin).get("data", [])
     check("管理员待审列表不含拥有者素材",

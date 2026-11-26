@@ -153,12 +153,16 @@ docker compose up -d --build
 
 ### 7. 初始账号（首次启动自动创建，密码均为 `123456`）
 
-| 账号 | 角色 | 说明 |
-| --- | --- | --- |
-| `owner` | 拥有者 | 全部权限，可审批管理员与自己的素材（自审），可授予/撤销管理员 |
-| `admin` | 管理员 | 建活动、派工、审批学生素材；不能审批拥有者提交的内容 |
-| `student` | 普通学生 | 只看被指派的节点，可提交素材、修改被驳回的素材 |
-| `student2` | 普通学生 | 同上，用于演示多人协同 |
+| 账号 | 身份 | 管理权限 | 说明 |
+| --- | --- | --- | --- |
+| `owner` | 拥有者 | 有（天然） | 全部权限，可审批任何人的素材（含自审），可改身份、授/撤管理员 |
+| `admin` | 老师 | 有 | 建活动、派工、审批学生素材；不能审批拥有者提交的内容 |
+| `student` | 学生 | 无 | 只看被指派的节点，可提交素材、修改被驳回的素材 |
+| `student2` | 学生 | 无 | 同上，用于演示多人协同 |
+
+**身份与管理权限是两件事**（`sys_user.role` 与 `sys_user.admin_flag`）：身份只有 拥有者 / 老师 / 学生，
+决定你是老师还是学生；管理权限单独授予，所以「老师默认不一定能管理」，「学生被授予后也能审批与管人」。
+拥有者在「组织与成员 → 用户与角色」里可以同时改身份和授/撤管理员，变更即时生效（后端每次请求都按库里的权限判定）。
 
 组织邀请码默认 **`CAMPUS2025`**（首次启动写入 `organization` 表）。演示账号已预填学院、学号与档案技能，可直接体验「选择工作者 / AI 推荐」。
 
@@ -187,13 +191,14 @@ AI 全部走 OpenAI 兼容协议，**不配 Key 也能跑通全流程**（自动
 ### 组织加入与成员档案
 
 ```
-学生注册（姓名/性别/学号/学院/可选头像）→ joinStatus=PENDING → 用组织邀请码提交申请
-→ 拥有者/管理员在「通知中心」或「组织与成员」页同意/拒绝 → APPROVED 后 joinStatus=ACTIVE
+注册（选身份：学生 / 老师；填姓名/性别/学号或工号/学院，学生另填专业与班级，可选头像）
+→ joinStatus=PENDING → 用组织邀请码提交申请
+→ 有管理权限的账号在「通知中心」或「组织与成员」页同意/拒绝 → APPROVED 后 joinStatus=ACTIVE
 → 首次进入系统弹出「完善个人档案」→ 填技能（含熟练度）、意向、可投入时间、可参与年月段
 ```
 
-- 邀请码只对 `OWNER` / `ADMIN` 可见（`GET /api/org/invite`），可更换，旧码立即失效；
-- 未入组的学生除登录态、加入申请、个人档案、头像与通知外，业务接口一律被后端拦截（403），不依赖前端隐藏菜单；
+- 邀请码只对具备管理权限的账号（拥有者与被授予管理员的人）可见（`GET /api/org/invite`），可更换，旧码立即失效；
+- 未入组的账号（学生与老师一样）除登录态、加入申请、个人档案、头像与通知外，业务接口一律被后端拦截（403），不依赖前端隐藏菜单；
 - 档案会被提炼成标签：`技能·熟练度`（如 `摄影·精通`）、`意向·方向`、`特长·xxx`，老师指派时可见；
 - 拒绝加入必须填写理由；被拒后可再次提交申请。
 
@@ -228,18 +233,20 @@ AI 全部走 OpenAI 兼容协议，**不配 Key 也能跑通全流程**（自动
 
 ### 权限硬规则（`PermissionService` + 各 Service）
 
-- 只有 `OWNER` / `ADMIN` 能审批；普通学生调用审批接口直接 403；
-- **管理员不能审批拥有者提交的素材/稿件**（即使管理员也是老师）；
+- 只有具备管理权限的账号（拥有者 + 被授予管理员的人）能审批；普通成员调用审批接口直接 403；
+- **非拥有者不能审批拥有者提交的素材/稿件**（即使对方是老师且被授予了管理员）；
 - 拥有者提交的内容由拥有者自审，记录 `is_self_review=1`，前端展示「自审」标记；
 - 审批人 == 提交人时同样打 `自审` 标记；
-- 角色变更只影响之后的操作，历史审批记录不改写（`role_change_log` 留痕）；
+- 身份变更与管理员权限变更只影响之后的操作，历史审批记录不改写（`role_change_log` 留痕）；
+- 身份或权限以数据库为准：JWT 里虽然带着 `role`/`admin`，但每个请求都会重新读库，撤销权限立即生效；
 - 只能在自己负责的节点下提交素材；只能修改自己被驳回的素材；
-- 学生只能看自己被指派的节点，用户列表、待审批队列、全局待审数量只对老师开放；
-- 工作节点状态只由管理员/拥有者推进，学生只能查看；
+- 学生只能看自己被指派的节点，用户列表、待审批队列、全局待审数量只对有管理权限的账号开放；
+- 工作节点状态只由有管理权限的账号推进，普通成员只能查看；
 - 归档前置条件：所有工作节点已完成、没有待审批的素材与稿件；
 - 归档后活动冻结：不能新增节点、不能提交、不能审批；素材库检索入口保留；
-- 未加入组织（`join_status != ACTIVE`）的学生由 `JwtAuthenticationFilter` 直接拦截，无法绕过前端；
-- 指派/移除工作者、查看候选人只能由 `OWNER` / `ADMIN` 操作；学生只能看到自己参与的工作队伍。
+- 未加入组织（`join_status != ACTIVE`）的账号由 `JwtAuthenticationFilter` 直接拦截，无法绕过前端；
+- 指派/移除工作者、查看候选人只能由有管理权限的账号操作；普通成员只能看到自己参与的工作队伍；
+- 候选人列表会标注 `assigned=true`（已在当前节点队伍里），前端显示「已指派」而不是重复的指派按钮。
 
 ### 版本链与留痕
 
@@ -254,12 +261,12 @@ AI 全部走 OpenAI 兼容协议，**不配 Key 也能跑通全流程**（自动
 | 模块 | 主要接口 |
 | --- | --- |
 | 认证 | `POST /api/auth/register`（JSON 或 multipart，multipart 可带头像与个人信息）、`POST /api/auth/login`、`GET /api/auth/me` |
-| 用户与角色 | `GET /api/users`、`PATCH /api/users/{id}/role` |
+| 用户与角色 | `GET /api/users`、`PATCH /api/users/{id}/role`（改身份）、`PATCH /api/users/{id}/admin`（授/撤管理员） |
 | 组织与加入 | `GET/PUT /api/org/invite`、`POST /api/org/apply`、`GET /api/org/application/mine`、`GET /api/org/applications`、`POST /api/org/applications/{id}/review` |
 | 个人档案 | `GET /api/profile/me`、`GET /api/profile/{userId}`、`GET /api/profile/members`、`PUT /api/profile`、`PATCH /api/profile/work-status` |
 | 活动 | `GET/POST /api/activities`、`GET/PUT /api/activities/{id}`、`POST /api/activities/{id}/archive` |
 | 工作节点 | `GET /api/activities/{id}/nodes`、`POST /api/activities/{id}/nodes`、`GET /api/nodes/mine`、`PATCH /api/nodes/{id}/status`、`GET /api/nodes/{id}/candidates`（AI 分析+候选人）、`GET/POST /api/nodes/{id}/workers`、`DELETE /api/nodes/{id}/workers/{userId}` |
-| 素材 | `POST /api/materials`（multipart，上传为草稿）、`POST /api/materials/{id}/submit`（提交审批）、`POST /api/materials/{id}/resubmit`、`POST /api/materials/{id}/review`、`GET /api/materials/library`、`GET /api/materials/mine`、`GET /api/materials/pending`、`GET /api/materials/{id}/versions|reviews` |
+| 素材 | `POST /api/materials`（multipart，`files` 可传多个文件一次成批建草稿，返回素材数组；兼容旧的单个 `file` 字段）、`POST /api/materials/{id}/submit`（提交审批）、`POST /api/materials/{id}/resubmit`、`POST /api/materials/{id}/review`、`GET /api/materials/library`、`GET /api/materials/mine`、`GET /api/materials/pending`、`GET /api/materials/{id}/versions|reviews` |
 | 标签 | `POST /api/materials/{id}/tags`、`DELETE /api/materials/{id}/tags/{tagName}` |
 | 稿件 | `POST /api/articles`、`PUT /api/articles/{id}`、`POST /api/articles/{id}/submit`、`POST /api/articles/{id}/review`、`GET /api/articles/pending` |
 | AI | `POST /api/ai/materials/{id}/tags`、`GET /api/ai/search`、`POST /api/ai/articles/draft`、`POST /api/ai/articles/polish`、`GET /api/ai/tasks` |

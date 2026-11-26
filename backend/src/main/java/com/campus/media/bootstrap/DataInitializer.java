@@ -70,10 +70,10 @@ public class DataInitializer implements ApplicationRunner {
         ensureOrganization();
         Long userCount = userMapper.selectCount(null);
         if (userCount == null || userCount == 0) {
-            SysUser owner = createUser("owner", "123456", "张老师（拥有者）", Role.OWNER, "UNKNOWN", "T2001", "指导教师");
-            createUser("admin", "123456", "李老师（管理员）", Role.ADMIN, "FEMALE", "T2002", "指导教师");
-            SysUser student = createUser("student", "123456", "王同学", Role.STUDENT, "MALE", "20230001", "新闻传播学院");
-            SysUser student2 = createUser("student2", "123456", "陈同学", Role.STUDENT, "FEMALE", "20230002", "数字媒体学院");
+            SysUser owner = createUser("owner", "123456", "张老师（拥有者）", Role.OWNER, "UNKNOWN", "T2001", "指导教师", true);
+            createUser("admin", "123456", "李老师（管理员）", Role.TEACHER, "FEMALE", "T2002", "指导教师", true);
+            SysUser student = createUser("student", "123456", "王同学", Role.STUDENT, "MALE", "20230001", "新闻传播学院", false);
+            SysUser student2 = createUser("student2", "123456", "陈同学", Role.STUDENT, "FEMALE", "20230002", "数字媒体学院", false);
             log.info("已初始化初始账号：owner / admin / student / student2，统一初始密码 123456，邀请码 {}",
                     DEFAULT_INVITE_CODE);
             if (properties.getBootstrap().isDemoData()) {
@@ -124,12 +124,13 @@ public class DataInitializer implements ApplicationRunner {
     }
 
     private SysUser createUser(String username, String rawPassword, String realName, Role role,
-                               String gender, String studentNo, String college) {
+                               String gender, String studentNo, String college, boolean admin) {
         SysUser user = new SysUser();
         user.setUsername(username);
         user.setPassword(passwordEncoder.encode(rawPassword));
         user.setRealName(realName);
         user.setRole(role.name());
+        user.setAdminFlag(admin ? 1 : 0);
         user.setStatus(1);
         user.setGender(gender);
         user.setStudentNo(studentNo);

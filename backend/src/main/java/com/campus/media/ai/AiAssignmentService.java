@@ -204,7 +204,7 @@ public class AiAssignmentService {
                     candidate.avatarPath(), candidate.workStatus(), candidate.availability(),
                     candidate.availabilityText(), candidate.tags(), candidate.conflictNodes(),
                     score.score(), StringUtils.hasText(score.comment()) ? score.comment() : candidate.aiComment(),
-                    recommended));
+                    recommended, candidate.assigned()));
         }
         return new AiResult(assignmentService.sort(enriched), true);
     }
@@ -231,7 +231,7 @@ public class AiAssignmentService {
                         candidate.username(), candidate.avatarPath(), candidate.workStatus(),
                         candidate.availability(), candidate.availabilityText(), candidate.tags(),
                         candidate.conflictNodes(), candidate.matchScore(), candidate.aiComment(),
-                        recommended.contains(candidate.userId())))
+                        recommended.contains(candidate.userId()), candidate.assigned()))
                 .toList();
         return assignmentService.sort(marked);
     }

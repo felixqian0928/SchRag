@@ -46,18 +46,20 @@
         <el-form-item label="文件" required>
           <el-upload
             drag
+            multiple
             :auto-upload="false"
-            :limit="1"
             :file-list="fileList"
             :on-change="onFileChange"
             :on-remove="onFileRemove"
-            :on-exceed="onExceed"
             style="width: 100%"
           >
             <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
-            <div class="el-upload__text">拖拽文件到此处，或<em>点击选择</em></div>
+            <div class="el-upload__text">拖拽文件到此处，或<em>点击选择</em>（可多选）</div>
             <template #tip>
-              <div class="muted">支持图片（jpg/png/…）、视频（mp4/mov/…）、文档（pdf/docx/txt/…），单文件不超过 100MB</div>
+              <div class="muted">
+                支持图片（jpg/png/…）、视频（mp4/mov/…）、文档（pdf/docx/txt/…），单文件不超过 100MB，
+                一次最多 20 个文件；多文件会用「标题 · 序号」自动编号
+              </div>
             </template>
           </el-upload>
         </el-form-item>
@@ -106,6 +108,40 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="batchVisible" title="本次上传的素材" width="700px">
+      <div v-loading="batchLoading">
+        <div class="muted" style="margin-bottom: 10px">
+          多文件已分别保存为草稿，AI 已逐个给出标签建议；确认无误可以一次性提交审批，也可以稍后在「我的提交」里逐个处理。
+        </div>
+        <div v-for="item in batchItems" :key="item.material.id" class="candidate-row">
+          <div class="candidate-main">
+            <div>
+              <b>{{ item.material.title }}</b>
+              <span class="muted" style="margin-left: 8px; font-size: 12px">
+                {{ item.material.fileName }} · {{ fileTypeText[item.material.fileType] }}
+              </span>
+            </div>
+            <div class="tag-list" style="margin-top: 4px">
+              <el-tag v-for="tag in item.tags" :key="tag.name" size="small"
+                :type="tag.source === 'AI' ? 'success' : 'info'">
+                {{ tag.name }}<span v-if="tag.source === 'AI'" class="muted"> ·AI</span>
+              </el-tag>
+              <span v-if="!item.tags.length" class="muted">{{ item.notice || '暂无标签' }}</span>
+            </div>
+          </div>
+          <el-tag size="small" :type="item.submitted ? 'success' : 'info'">
+            {{ item.submitted ? '已提交审批' : '草稿' }}
+          </el-tag>
+          <el-button v-if="!item.submitted" size="small" @click="submitOne(item)">提交审批</el-button>
+        </div>
+      </div>
+      <template #footer>
+        <el-button text @click="batchVisible = false">稍后处理</el-button>
+        <el-button text @click="router.push('/my-materials')">查看我的提交</el-button>
+        <el-button type="primary" :loading="batchSubmitting" @click="submitAll">全部提交审批</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -115,8 +151,8 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { UploadFile, UploadFiles } from 'element-plus'
 import { aiApi, materialApi, nodeApi } from '../api'
-import type { AiTagSuggestion, NodeVO } from '../api/types'
-import { modelLabel, nodeStatusText, nodeStatusType, nodeTypeText } from '../utils/labels'
+import type { AiTagSuggestion, MaterialVO, NodeVO } from '../api/types'
+import { fileTypeText, modelLabel, nodeStatusText, nodeStatusType, nodeTypeText } from '../utils/labels'
 
 const router = useRouter()
 
@@ -126,7 +162,7 @@ const dialogVisible = ref(false)
 const submitting = ref(false)
 const submittingReview = ref(false)
 const currentNode = ref<NodeVO | null>(null)
-const selectedFile = ref<File | null>(null)
+const selectedFiles = ref<File[]>([])
 const fileList = ref<UploadFiles>([])
 
 const form = reactive({ title: '', description: '' })
@@ -135,6 +171,20 @@ const aiVisible = ref(false)
 const suggestion = ref<AiTagSuggestion | null>(null)
 const currentMaterialId = ref<number | null>(null)
 const newTag = ref('')
+
+const MAX_BATCH_FILES = 20
+
+interface BatchItem {
+  material: MaterialVO
+  tags: Array<{ name: string; source: string }>
+  notice: string
+  submitted: boolean
+}
+
+const batchVisible = ref(false)
+const batchLoading = ref(false)
+const batchSubmitting = ref(false)
+const batchItems = ref<BatchItem[]>([])
 
 async function load() {
   loading.value = true
@@ -149,23 +199,22 @@ function openSubmit(node: NodeVO) {
   currentNode.value = node
   form.title = ''
   form.description = ''
-  selectedFile.value = null
+  selectedFiles.value = []
   fileList.value = []
   dialogVisible.value = true
 }
 
-function onFileChange(file: UploadFile, files: UploadFiles) {
-  selectedFile.value = (file.raw as File) || null
-  fileList.value = files.slice(-1)
+function onFileChange(_file: UploadFile, files: UploadFiles) {
+  fileList.value = files
+  selectedFiles.value = files.map((item) => item.raw as File).filter(Boolean)
+  if (selectedFiles.value.length > MAX_BATCH_FILES) {
+    ElMessage.warning(`一次最多上传 ${MAX_BATCH_FILES} 个文件`)
+  }
 }
 
-function onFileRemove() {
-  selectedFile.value = null
-  fileList.value = []
-}
-
-function onExceed() {
-  ElMessage.warning('一次只能提交一个文件，请先移除已选文件')
+function onFileRemove(_file: UploadFile, files: UploadFiles) {
+  fileList.value = files
+  selectedFiles.value = files.map((item) => item.raw as File).filter(Boolean)
 }
 
 async function submit() {
@@ -174,7 +223,8 @@ async function submit() {
     ElMessage.warning('请填写素材标题')
     return
   }
-  if (!selectedFile.value) {
+  const files = selectedFiles.value.slice(0, MAX_BATCH_FILES)
+  if (files.length === 0) {
     ElMessage.warning('请选择要上传的文件')
     return
   }
@@ -182,24 +232,70 @@ async function submit() {
   data.append('workNodeId', String(currentNode.value.id))
   data.append('title', form.title.trim())
   data.append('description', form.description || '')
-  data.append('file', selectedFile.value)
+  files.forEach((file) => data.append('files', file))
 
   submitting.value = true
   try {
-    const material = await materialApi.submit(data)
+    const uploaded = await materialApi.submit(data)
     dialogVisible.value = false
-    currentMaterialId.value = material.id
-    suggestion.value = null
-    try {
-      await runAi(material.id)
-    } catch {
-      ElMessage.warning('AI 识别暂不可用，可先提交审批，稍后在「我的提交」补标签')
-      aiVisible.value = true
-    }
-    ElMessage.success('已上传为草稿，确认标签后提交审批')
     await load()
+    if (uploaded.length === 1) {
+      currentMaterialId.value = uploaded[0].id
+      suggestion.value = null
+      try {
+        await runAi(uploaded[0].id)
+      } catch {
+        ElMessage.warning('AI 识别暂不可用，可先提交审批，稍后在「我的提交」补标签')
+        aiVisible.value = true
+      }
+      ElMessage.success('已上传为草稿，确认标签后提交审批')
+      return
+    }
+    ElMessage.success(`已上传 ${uploaded.length} 份草稿，正在逐个生成标签建议`)
+    await openBatch(uploaded)
   } finally {
     submitting.value = false
+  }
+}
+
+async function openBatch(uploaded: MaterialVO[]) {
+  batchItems.value = uploaded.map((material) => ({ material, tags: [], notice: '', submitted: false }))
+  batchVisible.value = true
+  batchLoading.value = true
+  try {
+    for (const item of batchItems.value) {
+      try {
+        const result = await aiApi.suggestTags(item.material.id)
+        item.tags = result.tags || []
+        item.notice = result.notice
+      } catch {
+        item.notice = 'AI 识别暂不可用，可稍后在「我的提交」补标签'
+      }
+    }
+  } finally {
+    batchLoading.value = false
+  }
+}
+
+async function submitOne(item: BatchItem) {
+  await materialApi.submitForReview(item.material.id)
+  item.submitted = true
+}
+
+async function submitAll() {
+  batchSubmitting.value = true
+  try {
+    for (const item of batchItems.value) {
+      if (!item.submitted) {
+        await materialApi.submitForReview(item.material.id)
+        item.submitted = true
+      }
+    }
+    ElMessage.success('已全部提交审批，等待老师处理')
+    batchVisible.value = false
+    await load()
+  } finally {
+    batchSubmitting.value = false
   }
 }
 

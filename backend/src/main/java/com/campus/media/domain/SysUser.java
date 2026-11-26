@@ -43,6 +43,15 @@ public class SysUser {
 
     private String college;
 
+    /** 专业（学生注册时填写） */
+    private String major;
+
+    /** 班级（学生注册时填写） */
+    private String className;
+
+    /** 1 具备管理员权限；身份与权限独立，学生也可以被授予 */
+    private Integer adminFlag;
+
     private String avatarPath;
 
     /** WORKING 工作（默认空闲） / OFF 不工作 */
@@ -53,4 +62,8 @@ public class SysUser {
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
+
+    public boolean adminGranted() {
+        return Integer.valueOf(1).equals(adminFlag);
+    }
 }

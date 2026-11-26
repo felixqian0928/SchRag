@@ -3,7 +3,7 @@
     <div class="join-card">
       <div class="join-title">加入校园媒体中心</div>
       <div class="join-sub">
-        注册完成后还需要用组织邀请码申请加入，审核通过后即可参与活动与素材协作
+        学生和老师注册完成后都需要用组织邀请码申请加入，审核通过后即可参与活动与素材协作
       </div>
 
       <el-alert v-if="application && application.status === 'PENDING'" type="warning" :closable="false"
@@ -25,7 +25,7 @@
         </el-form-item>
         <el-form-item label="申请说明（选填）">
           <el-input v-model="form.remark" type="textarea" :rows="3"
-            placeholder="简单介绍你的专业、技能或想参与的方向" maxlength="500" show-word-limit />
+            placeholder="简单介绍你的专业/所授课程、技能或想参与的方向" maxlength="500" show-word-limit />
         </el-form-item>
         <el-button type="primary" size="large" style="width: 100%" :loading="submitting" @click="submit">
           提交加入申请

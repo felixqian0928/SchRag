@@ -36,6 +36,7 @@ public class JwtService {
                 .claim("username", user.username())
                 .claim("realName", user.realName())
                 .claim("role", user.role().name())
+                .claim("admin", user.admin())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + ttlMillis))
                 .signWith(key)
@@ -46,11 +47,13 @@ public class JwtService {
         try {
             Claims claims = Jwts.parser().verifyWith(key).build()
                     .parseSignedClaims(token).getPayload();
+            Boolean admin = claims.get("admin", Boolean.class);
             return Optional.of(new AuthUser(
                     Long.valueOf(claims.getSubject()),
                     claims.get("username", String.class),
                     claims.get("realName", String.class),
-                    Role.of(claims.get("role", String.class))));
+                    Role.of(claims.get("role", String.class)),
+                    Boolean.TRUE.equals(admin)));
         } catch (JwtException | IllegalArgumentException ex) {
             return Optional.empty();
         }

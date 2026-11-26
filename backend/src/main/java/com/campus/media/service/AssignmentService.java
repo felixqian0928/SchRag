@@ -108,10 +108,21 @@ public class AssignmentService {
         return nodes.stream().distinct().toList();
     }
 
+    /** 当前节点的全部工作人员 id（主负责人 + 追加成员），用来给候选人打「已指派」标记 */
+    private Set<Long> workerIdsOf(WorkNode node) {
+        Set<Long> ids = new LinkedHashSet<>();
+        if (node.getAssigneeId() != null) {
+            ids.add(node.getAssigneeId());
+        }
+        nodeWorkerMapper.selectList(new LambdaQueryWrapper<NodeWorker>()
+                        .eq(NodeWorker::getNodeId, node.getId()))
+                .forEach(worker -> ids.add(worker.getUserId()));
+        return ids;
+    }
+
     public List<Vos.NodeWorkerVO> workersOf(WorkNode node) {
         List<Vos.NodeWorkerVO> workers = new ArrayList<>();
-        SysUser primary = userMapper.selectById(node.getAssigneeId());
-        if (primary != null) {
+        SysUser primary = userMapper.selectById(node.getAssigneeId());        if (primary != null) {
             workers.add(new Vos.NodeWorkerVO(primary.getId(), primary.getRealName(), primary.getAvatarPath(),
                     false, node.getCreatedAt()));
         }
@@ -182,6 +193,7 @@ public class AssignmentService {
                 .orderByAsc(SysUser::getId));
 
         List<Vos.CandidateVO> candidates = new ArrayList<>();
+        Set<Long> team = workerIdsOf(node);
         for (SysUser student : students) {
             Availability availability = availabilityOf(student, from, to, node.getId());
             Match match = match(student, node, haystack);
@@ -189,7 +201,7 @@ public class AssignmentService {
             candidates.add(new Vos.CandidateVO(student.getId(), student.getRealName(), student.getUsername(),
                     student.getAvatarPath(), student.getWorkStatus(), availability.code(),
                     availability.text(), memberService.tagsOf(student.getId()), availability.conflicts(),
-                    match.score(), match.comment(), recommended));
+                    match.score(), match.comment(), recommended, team.contains(student.getId())));
         }
         return sort(candidates);
     }

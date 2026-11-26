@@ -27,10 +27,8 @@ const router = createRouter({
           path: 'members', name: 'members', component: () => import('../views/MemberManageView.vue'),
           meta: { requiresManage: true }
         },
-        {
-          path: 'users', name: 'users', component: () => import('../views/UserManageView.vue'),
-          meta: { requiresOwner: true }
-        }
+        // 用户与角色已并入「组织与成员」页，旧地址重定向过去
+        { path: 'users', redirect: '/members' }
       ]
     },
     {
@@ -55,8 +53,8 @@ router.beforeEach(async (to) => {
       return { path: '/login' }
     }
   }
-  // 未正式加入组织的学生只能停留在加入页
-  if (store.isStudent && store.user?.joinStatus !== 'ACTIVE' && to.name !== 'join') {
+  // 还没正式加入组织的账号（学生和老师一样）只能停留在加入页
+  if (store.user?.role !== 'OWNER' && store.user?.joinStatus !== 'ACTIVE' && to.name !== 'join') {
     return { path: '/join' }
   }
   if (to.name === 'join' && store.user?.joinStatus === 'ACTIVE') {

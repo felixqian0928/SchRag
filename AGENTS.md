@@ -20,6 +20,10 @@ docker compose logs -f backend   # 排查后端问题
   Swagger `http://localhost:8080/swagger-ui.html`、RAG `http://localhost:8000/health`、
   MySQL 映射 `3307`、Redis 映射 `6380`。启动前确认这些端口空闲。
 - 账号：`owner` / `admin` / `student` / `student2`，密码均 `123456`；组织邀请码 `CAMPUS2025`。
+  `admin` 是「老师身份 + 管理员权限」，`student` 是「学生身份、无管理权限」——身份（role）和
+  管理权限（`sys_user.admin_flag`）是分开的两个字段，别把 role 当权限用。
+  老库升级用 `backend/src/main/resources/db/upgrade-v3.sql`（新增 major/class_name/admin_flag
+  并把原 ADMIN 迁成 TEACHER + admin_flag=1）。
 - AI Key 走根目录 `.env`（已被 gitignore，不要读取或提交）；未配置时自动降级为本地规则/模板。
 
 ## 本机 JDK
