@@ -35,17 +35,33 @@ docker compose logs -f backend   # 排查后端问题
 
 ```bash
 # 1) 宿主机编译（Maven 3.6.3，~/.m2 已缓存依赖，走阿里云镜像）
+#    必须带 clean：VS Code Java 扩展会往 target/classes 里写它自己编译的产物，
+#    源码有编译错误时留下的是 ECJ 桩类（class 里含 "Unresolved compilation problems"），
+#    不 clean 会被打进 jar，容器启动报 NoClassDefFoundError: XXX
 cd backend
 JAVA_HOME="C:/Users/Lenovo/.jdks/ms-17.0.16" \
-  /e/apache-maven-3.6.3/apache-maven-3.6.3/bin/mvn -B -DskipTests package
+  /e/apache-maven-3.6.3/apache-maven-3.6.3/bin/mvn -B -DskipTests clean package
 
 # 2) 用运行态基础镜像（本地已有 eclipse-temurin:17-jre）打运行镜像
-#    临时 Dockerfile：FROM eclipse-temurin:17-jre，COPY target/campus-media.jar app.jar
-docker build -t schrag-backend:latest .
+#    backend/.dockerignore 排除了 target，所以构建上下文取 backend/target，jar 用 COPY 相对路径
+cd target
+printf '%s\n' 'FROM eclipse-temurin:17-jre' 'WORKDIR /app' 'ENV TZ=Asia/Shanghai' \
+  'COPY campus-media.jar app.jar' 'EXPOSE 8080' 'ENTRYPOINT ["java","-jar","app.jar"]' > /tmp/runtime.Dockerfile
+docker build -t schrag-backend:latest -f /tmp/runtime.Dockerfile .
 
 # 3) 只重建后端容器
-cd .. && docker compose up -d --force-recreate --no-deps backend
+cd ../.. && docker compose up -d --force-recreate --no-deps backend
 ```
 
 前端改动同理：本地 `npm run build` 后，用 `nginx:alpine` 基础镜像把 `dist/` 打进去。
 等 Docker Hub 恢复（或配好镜像加速器）后，再回到标准的 `docker compose up -d --build`。
+
+## 跑端到端冒烟测试
+
+```bash
+# 本机 Windows 系统代理（192.168.2.72:7897）会被 Python urllib 用于 localhost，
+# 结果所有请求打到代理上、返回 Express 风格 404（Cannot POST /api/xxx），必须绕开
+NO_PROXY="localhost,127.0.0.1,::1" no_proxy="localhost,127.0.0.1,::1" python scripts/smoke_test.py
+```
+
+脚本会真的往库里写数据（活动「冒烟测试-校园歌手大赛」+ 素材 + 稿件 + 通知），跑完不会自己清理。
