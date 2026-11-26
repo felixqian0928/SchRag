@@ -55,7 +55,7 @@ public class AppProperties {
         public static class Vision {
             private String baseUrl;
             private String apiKey;
-            private String model = "qwen-vl-plus";
+            private String model = "qwen3-vl-plus";
         }
 
         @Data

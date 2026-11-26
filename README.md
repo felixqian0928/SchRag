@@ -20,7 +20,7 @@
 | 缓存 | Redis 7（未读通知数缓存、JWT 注销黑名单；连接失败自动回退数据库） |
 | 文件存储 | 本地磁盘（`app.storage.root`，默认 `backend/data/uploads`），白名单校验扩展名与大小 |
 | 前端 | Vue 3 + TypeScript + Vite + Element Plus + Pinia + Vue Router + Axios |
-| AI | OpenAI 兼容协议客户端（DeepSeek / 通义千问 / Ollama 均可），视觉模型走 `qwen-vl-plus` 等 |
+| AI | OpenAI 兼容协议客户端（DeepSeek / 通义千问 / Ollama 均可），视觉模型走 `qwen3-vl-plus`（可配） |
 | RAG 服务 | Python 3.12 + FastAPI + LangChain + Chroma，独立微服务（`ai-service/`） |
 | 向量库 | Chroma（检索索引）+ MySQL `embedding_chunk`（兜底向量表，Chroma 不可用时自动回退） |
 | 文档抽取 | PDFBox（PDF）+ Apache POI（DOCX 与旧版 DOC）+ 纯文本 |
@@ -171,7 +171,7 @@ AI 全部走 OpenAI 兼容协议，**不配 Key 也能跑通全流程**（自动
 | 环境变量 | 用途 | 不配置时的行为 |
 | --- | --- | --- |
 | `AI_BASE_URL` / `AI_API_KEY` / `AI_CHAT_MODEL` | 文本模型：打标、宣传稿生成、润色 | 关键词规则打标 + 本地模板撰稿（仍会引用检索到的素材） |
-| `AI_VISION_BASE_URL` / `AI_VISION_API_KEY` / `AI_VISION_MODEL` | 视觉模型：图片内容识别 | 退化为「文件名 + 学生说明 + 关键词规则」 |
+| `AI_VISION_BASE_URL` / `AI_VISION_API_KEY` / `AI_VISION_MODEL` | 视觉模型：图片识别 + 视频抽帧识别 | 退化为「文件名 + 学生说明 + 关键词规则」 |
 | `app.ai.embedding.provider=local`（默认） | 向量化 | 本地哈希向量（中日韩字符二元组 + 带符号哈希，L2 归一化），零依赖可离线检索 |
 | `app.ai.embedding.provider=remote` + `AI_EMBED_*` | 真实 embedding 模型 | 调用失败自动回退本地哈希向量 |
 | `AI_RAG_PROVIDER=chroma`（默认） / `db` | 检索走 Chroma 还是数据库向量表 | `chroma` 时 RAG 服务不可用会自动回退 `db` |
@@ -296,13 +296,13 @@ python scripts/smoke_test_member.py
 | AI 集成「可使用 LangChain4j」 | Java 侧自写 OpenAI 兼容客户端 + Python 3.12 + FastAPI + LangChain 微服务 | 题设只是允许使用 LangChain4j，并未限定实现；本项目自行扩展 Python 微服务，Java 侧只保留编排、调用与降级，理由是多模态切片/向量化生态更成熟 |
 | Redis（可选） | 已引入：未读数缓存 + JWT 注销黑名单 | 高频读低频写，收益明确；连接失败自动降级，不影响可用性 |
 | MinIO 或本地文件存储 | 本地文件存储（含类型/大小/后缀白名单） | 题设给了二选一；本地存储便于离线演示，`FileStorageService` 可换 MinIO 实现 |
-| 多模态识别：本地 BLIP/CLIP 或 API | 只走视觉大模型 API（`qwen-vl-plus`） | 题设允许二选一；本地部署视觉模型对答辩机器负担过重 |
+| 多模态识别：本地 BLIP/CLIP 或 API | 只走视觉大模型 API（默认 `qwen3-vl-plus`，可配） | 题设允许二选一；本地部署视觉模型对答辩机器负担过重 |
 | 前端文件上传组件 | Element Plus `el-upload` 先上传为草稿 → AI 打标 → 学生确认标签 → 提交审批 | 让学生先看到并确认 AI 建议再提交，符合「建议需人工确认」 |
-| 视频内容识别 | 不做抽帧，仅按元信息与说明推断标签 | 抽帧需 ffmpeg + 视觉模型推理，超出演示环境范围，已在 UI 与文档中说明 |
+| 视频内容识别 | 抽帧识别：JCodec 纯 Java 解码，按时间取 3 帧交视觉模型；解不了的编码回退到元信息推断 | 用纯 Java 解码避免在镜像里装 ffmpeg（体积与时区/依赖都更好控）；代价是每个视频多 3 次视觉调用 |
 
 ## 九、已知限制
 
-- 视频素材不做帧抽取识别；
+- 视频抽帧用 JCodec（纯 Java）解码，支持 H.264/MP4 等常见编码；HEVC/AV1/ProRes 等解不了的会回退到「文件名 + 说明」推断并在界面提示；不做音频识别；
 - `.doc` 只支持 Word 97-2003 格式（HWPF），Word 95 及更早版本会抽取失败并给出告警，不影响人工流程。
 - RAG 服务默认用本地哈希向量，只保证「能用、可离线」；语义精度弱于真实 embedding，正式使用请给 RAG 服务配 `AI_EMBED_API_KEY`（Java 侧同理由 `app.ai.embedding.provider=remote` 控制）。
 - RAG 服务是额外进程；不启动时后端自动回退 `embedding_chunk` 表，功能可用但检索质量下降。

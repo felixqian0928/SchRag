@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.io.InputStream;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -35,6 +36,8 @@ public class AiRecognitionService {
     private static final Logger log = LoggerFactory.getLogger(AiRecognitionService.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final int MAX_TAGS = 6;
+    /** 视频最多抽几帧交给视觉模型；每帧一次调用，太多会拖慢提交体验 */
+    private static final int MAX_VIDEO_FRAMES = 3;
 
     private static final Map<String, String> KEYWORD_TAGS = new LinkedHashMap<>();
     private static final Map<String, String> TYPE_DEFAULT_TAGS = Map.of(
@@ -81,16 +84,19 @@ public class AiRecognitionService {
     private final VisionLlmClient visionLlmClient;
     private final TextExtractor textExtractor;
     private final FileStorageService fileStorageService;
+    private final VideoFrameExtractor videoFrameExtractor;
     private final MaterialTagMapper tagMapper;
     private final AiTaskLogMapper taskLogMapper;
 
     public AiRecognitionService(TextLlmClient textLlmClient, VisionLlmClient visionLlmClient,
                                TextExtractor textExtractor, FileStorageService fileStorageService,
+                               VideoFrameExtractor videoFrameExtractor,
                                MaterialTagMapper tagMapper, AiTaskLogMapper taskLogMapper) {
         this.textLlmClient = textLlmClient;
         this.visionLlmClient = visionLlmClient;
         this.textExtractor = textExtractor;
         this.fileStorageService = fileStorageService;
+        this.videoFrameExtractor = videoFrameExtractor;
         this.tagMapper = tagMapper;
         this.taskLogMapper = taskLogMapper;
     }
@@ -147,19 +153,30 @@ public class AiRecognitionService {
     }
 
     public Result recognize(Material material) {
-        boolean vision = Material.TYPE_IMAGE.equals(material.getFileType()) && visionLlmClient.available();
+        boolean image = Material.TYPE_IMAGE.equals(material.getFileType());
+        boolean video = Material.TYPE_VIDEO.equals(material.getFileType());
+        boolean visionKey = visionLlmClient.available();
         boolean textModel = textLlmClient.available();
 
         String recognition = null;
         List<String> modelTags = List.of();
+        boolean visionUsed = false;
+        int frameCount = 0;
+        boolean frameFailed = false;
 
-        if (vision) {
+        if (image && visionKey) {
             recognition = describeImage(material);
-            if (StringUtils.hasText(recognition)) {
-                modelTags = requestTagsFromModel(material, recognition);
-            }
+            visionUsed = StringUtils.hasText(recognition);
+        } else if (video && visionKey) {
+            List<byte[]> frames = extractFrames(material);
+            frameCount = frames.size();
+            frameFailed = frames.isEmpty();
+            recognition = describeFrames(material, frames);
+            visionUsed = StringUtils.hasText(recognition);
         }
-        if (!StringUtils.hasText(recognition)) {
+        if (visionUsed) {
+            modelTags = requestTagsFromModel(material, recognition);
+        } else if (!StringUtils.hasText(recognition)) {
             String extracted = textExtractor.extract(
                     fileStorageService.resolveAbsolutePath(material.getFilePath()), material.getFileName());
             if (StringUtils.hasText(extracted)) {
@@ -170,9 +187,13 @@ public class AiRecognitionService {
             }
         }
         if (!StringUtils.hasText(recognition)) {
-            recognition = Material.TYPE_VIDEO.equals(material.getFileType())
-                    ? "视频未做抽帧识别，依据文件名与说明推断：" + safe(material.getFileName())
-                    : "未接入视觉模型，依据文件名与说明推断：" + safe(material.getFileName());
+            if (video) {
+                recognition = (frameFailed
+                        ? "视频抽帧失败（编码不受支持或文件损坏），依据文件名与说明推断："
+                        : "视频未做抽帧识别，依据文件名与说明推断：") + safe(material.getFileName());
+            } else {
+                recognition = "未接入视觉模型，依据文件名与说明推断：" + safe(material.getFileName());
+            }
         }
 
         Set<String> tags = new LinkedHashSet<>();
@@ -187,22 +208,68 @@ public class AiRecognitionService {
             tags.add(typeDefault);
         }
 
-        String model = vision ? visionLlmClient.model()
+        String model = visionUsed ? visionLlmClient.model()
                 : (!modelTags.isEmpty() ? textLlmClient.model() : "local-rule");
-        boolean aiGenerated = vision || (textModel && !modelTags.isEmpty());
+        boolean aiGenerated = visionUsed || !modelTags.isEmpty();
         String note;
-        if (aiGenerated) {
+        if (aiGenerated && video) {
+            note = "已从视频抽取 " + frameCount + " 帧图像交给视觉模型识别，标签仅供参考，需人工确认后随素材进入审批";
+        } else if (aiGenerated) {
             note = "AI 生成的识别结果与标签建议，仅供参考，需人工确认后随素材进入审批";
-        } else if (Material.TYPE_VIDEO.equals(material.getFileType())) {
-            note = "视频未做抽帧识别，标签由文件名与说明按本地规则推断，仅供参考，需人工确认后随素材进入审批";
-        } else if (Material.TYPE_IMAGE.equals(material.getFileType())) {
-            note = vision
+        } else if (video) {
+            if (!visionKey) {
+                note = "未配置视觉模型 API Key（AI_VISION_API_KEY），视频仅按文件名与说明推断标签，需人工确认后随素材进入审批";
+            } else if (frameFailed) {
+                note = "视频抽帧失败（编码不受支持或文件损坏），已回退到文件名与说明按本地规则推断，需人工确认后随素材进入审批";
+            } else {
+                note = "视觉模型未返回可用的画面描述，已回退到文件名与说明按本地规则推断，需人工确认后随素材进入审批";
+            }
+        } else if (image) {
+            note = visionKey
                     ? "视觉模型未返回有效结果，已回退到本地关键词规则，标签仅供参考，需人工确认后随素材进入审批"
                     : "视觉模型不可用（未配置 AI_VISION_API_KEY 或调用失败），已使用本地关键词规则给出建议";
         } else {
             note = "已使用本地关键词规则给出建议，可在配置大模型 API Key 后重新识别";
         }
         return new Result(recognition, new ArrayList<>(tags), model, aiGenerated, note);
+    }
+
+    private List<byte[]> extractFrames(Material material) {
+        try {
+            String path = fileStorageService.resolveAbsolutePath(material.getFilePath());
+            return videoFrameExtractor.extract(Path.of(path), MAX_VIDEO_FRAMES);
+        } catch (Exception ex) {
+            log.warn("视频抽帧异常：{}", ex.getMessage());
+            return List.of();
+        }
+    }
+
+    private String describeFrames(Material material, List<byte[]> frames) {
+        if (frames.isEmpty()) {
+            return null;
+        }
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < frames.size(); i++) {
+            String prompt = "这是同一段校园活动视频按时间抽出的第 " + (i + 1) + " 帧画面。"
+                    + "请用不超过 30 个字描述画面里有什么，只输出 JSON：{\"description\":\"...\"}。"
+                    + "素材标题：" + material.getTitle() + "，学生填写说明：" + safe(material.getDescription());
+            String response = visionLlmClient.describeImage(frames.get(i), "image/jpeg", prompt);
+            if (!StringUtils.hasText(response)) {
+                continue;
+            }
+            JsonNode node = parseJsonObject(response);
+            String text = node != null && node.hasNonNull("description")
+                    ? node.get("description").asText().trim()
+                    : trim(response, 120);
+            text = text.replaceAll("[。；;，,、\\s]+$", "");
+            if (StringUtils.hasText(text)) {
+                parts.add(text);
+            }
+        }
+        if (parts.isEmpty()) {
+            return null;
+        }
+        return "视频抽帧识别（" + frames.size() + " 帧）：" + String.join("；", parts);
     }
 
     private String describeImage(Material material) {

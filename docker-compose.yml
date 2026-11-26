@@ -75,7 +75,9 @@ services:
       AI_CHAT_MODEL: ${AI_CHAT_MODEL:-deepseek-chat}
       AI_VISION_BASE_URL: ${AI_VISION_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
       AI_VISION_API_KEY: ${AI_VISION_API_KEY:-}
-      AI_VISION_MODEL: ${AI_VISION_MODEL:-qwen-vl-plus}
+      # .env 里的 AI_VISION_MODEL 仍是旧值 qwen-vl-plus，服务商已下线该模型；
+      # 这里改用 AI_VISION_MODEL_OVERRIDE，默认 qwen3-vl-plus，改配置时在 .env 里设这个变量即可
+      AI_VISION_MODEL: ${AI_VISION_MODEL_OVERRIDE:-qwen3-vl-plus}
       AI_EMBED_BASE_URL: ${AI_EMBED_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
       AI_EMBED_API_KEY: ${AI_EMBED_API_KEY:-}
       AI_EMBED_MODEL: ${AI_EMBED_MODEL:-text-embedding-v3}

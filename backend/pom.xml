@@ -24,6 +24,7 @@
         <pdfbox.version>2.0.31</pdfbox.version>
         <poi.version>5.2.5</poi.version>
         <springdoc.version>2.5.0</springdoc.version>
+        <jcodec.version>0.2.5</jcodec.version>
     </properties>
 
     <dependencies>
@@ -96,6 +97,17 @@
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-scratchpad</artifactId>
             <version>${poi.version}</version>
+        </dependency>
+        <!-- 视频抽帧：纯 Java 解码 H.264/MP4，容器内不需要装 ffmpeg -->
+        <dependency>
+            <groupId>org.jcodec</groupId>
+            <artifactId>jcodec</artifactId>
+            <version>${jcodec.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jcodec</groupId>
+            <artifactId>jcodec-javase</artifactId>
+            <version>${jcodec.version}</version>
         </dependency>
 
         <dependency>
