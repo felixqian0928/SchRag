@@ -13,7 +13,7 @@
     <el-tabs v-model="tab">
       <el-tab-pane :label="`素材待审批（${materials.length}）`" name="material">
         <div class="card-block">
-          <el-table v-loading="loading" :data="materials" empty-text="没有待审批素材">
+          <el-table v-loading="loading" :data="materials" empty-text="暂无待审批素材（已处理的不再显示，可到素材库查看结果）">
             <el-table-column prop="title" label="素材" min-width="170" />
             <el-table-column prop="activityTitle" label="活动" min-width="150" />
             <el-table-column prop="nodeName" label="节点" width="130" />
@@ -48,7 +48,7 @@
 
       <el-tab-pane :label="`稿件待审核（${articles.length}）`" name="article">
         <div class="card-block">
-          <el-table v-loading="loading" :data="articles" empty-text="没有待审核稿件">
+          <el-table v-loading="loading" :data="articles" empty-text="暂无待审核稿件（已处理的不再显示，可到稿件列表查看结果）">
             <el-table-column prop="title" label="标题" min-width="200" />
             <el-table-column prop="activityTitle" label="活动" min-width="150" />
             <el-table-column prop="authorName" label="撰写人" width="140">

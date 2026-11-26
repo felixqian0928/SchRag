@@ -233,6 +233,7 @@ public class ArticleService {
 
         article.setStatus(approved ? Article.STATUS_APPROVED : Article.STATUS_REJECTED);
         articleMapper.updateById(article);
+        notificationService.markHandled(operator.id(), Notification.TYPE_ARTICLE_SUBMITTED, articleId);
 
         Activity activity = activityMapper.selectById(article.getActivityId());
         String activityTitle = activity == null ? "活动" : activity.getTitle();

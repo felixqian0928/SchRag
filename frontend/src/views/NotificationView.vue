@@ -22,8 +22,10 @@
             <span style="margin-left: 8px">{{ item.content }}</span>
           </div>
           <div class="flex-gap">
+            <el-tag v-if="isHandled(item)" size="small" type="info">已处理</el-tag>
             <template
-              v-if="item.type === 'JOIN_APPLIED' && item.actionType === 'REVIEW_APPLICATION' && !processed.has(item.id)">
+              v-else-if="item.type === 'JOIN_APPLIED' && item.actionType === 'REVIEW_APPLICATION'
+                && !processed.has(item.id)">
               <el-button size="small" type="primary" @click.stop="approve(item)">同意</el-button>
               <el-button size="small" type="danger" plain @click.stop="reject(item)">拒绝</el-button>
             </template>
@@ -36,10 +38,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { notificationApi, orgApi } from '../api'
+import { articleApi, materialApi, notificationApi, orgApi } from '../api'
 import type { NotificationVO } from '../api/types'
 import { notifyRoute } from '../utils/labels'
 import { useUserStore } from '../store/user'
@@ -50,6 +52,12 @@ const store = useUserStore()
 const notifications = ref<NotificationVO[]>([])
 const unreadOnly = ref(false)
 const processed = ref<Set<number>>(new Set())
+/** 仍然待处理的业务对象 id：不在集合里说明已经被处理过，界面不该再给审批按钮 */
+const pendingApplicationIds = ref<Set<number>>(new Set())
+const pendingMaterialIds = ref<Set<number>>(new Set())
+const pendingArticleIds = ref<Set<number>>(new Set())
+
+const canManage = computed(() => store.canManage)
 
 const TYPE_TEXT: Record<string, string> = {
   MATERIAL_SUBMITTED: '待审批素材',
@@ -79,6 +87,37 @@ function tagType(type: string) {
 
 async function load() {
   notifications.value = await notificationApi.list(unreadOnly.value)
+  await loadPendingTargets()
+}
+
+async function loadPendingTargets() {
+  if (!canManage.value) {
+    return
+  }
+  const [applications, materials, articles] = await Promise.all([
+    orgApi.applications('PENDING').catch(() => []),
+    materialApi.pending().catch(() => []),
+    articleApi.pending().catch(() => [])
+  ])
+  pendingApplicationIds.value = new Set(applications.map((row) => row.id))
+  pendingMaterialIds.value = new Set(materials.map((row) => row.id))
+  pendingArticleIds.value = new Set(articles.map((row) => row.id))
+}
+
+function isHandled(item: NotificationVO): boolean {
+  if (!canManage.value) {
+    return false
+  }
+  if (item.type === 'JOIN_APPLIED') {
+    return !pendingApplicationIds.value.has(item.bizId)
+  }
+  if (item.type === 'MATERIAL_SUBMITTED') {
+    return !pendingMaterialIds.value.has(item.bizId)
+  }
+  if (item.type === 'ARTICLE_SUBMITTED') {
+    return !pendingArticleIds.value.has(item.bizId)
+  }
+  return false
 }
 
 async function open(item: NotificationVO) {

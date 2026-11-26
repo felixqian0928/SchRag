@@ -1,6 +1,7 @@
 package com.campus.media.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.campus.media.common.Vos;
 import com.campus.media.domain.Notification;
 import com.campus.media.domain.SysUser;
@@ -61,6 +62,21 @@ public class NotificationService {
                 notify(reviewer.getId(), type, bizId, bizType, content, actionType);
             }
         }
+    }
+
+    /**
+     * 审批动作完成后，把审批人自己的那条"待处理"通知标记已读。
+     * 否则通知中心会一直挂着一条点进去却已经没有内容的待办，看起来像系统出错。
+     */
+    @Transactional
+    public void markHandled(Long receiverId, String type, Long bizId) {
+        notificationMapper.update(null, new LambdaUpdateWrapper<Notification>()
+                .eq(Notification::getReceiverId, receiverId)
+                .eq(Notification::getType, type)
+                .eq(Notification::getBizId, bizId)
+                .eq(Notification::getIsRead, 0)
+                .set(Notification::getIsRead, 1));
+        cacheService.evict(unreadKey(receiverId));
     }
 
     public List<Vos.NotificationVO> list(Long userId, boolean unreadOnly) {

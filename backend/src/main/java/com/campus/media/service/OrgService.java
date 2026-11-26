@@ -187,6 +187,7 @@ public class OrgService {
         application.setReviewerId(viewer.id());
         application.setReviewedAt(LocalDateTime.now());
         applicationMapper.updateById(application);
+        notificationService.markHandled(viewer.id(), Notification.TYPE_JOIN_APPLIED, application.getId());
 
         Organization org = requireOrg();
         if (JoinApplication.STATUS_APPROVED.equals(next)) {

@@ -252,6 +252,7 @@ public class MaterialService {
 
         material.setStatus(approved ? Material.STATUS_APPROVED : Material.STATUS_REJECTED);
         materialMapper.updateById(material);
+        notificationService.markHandled(operator.id(), Notification.TYPE_MATERIAL_SUBMITTED, material.getId());
 
         Activity activity = activityMapper.selectById(material.getActivityId());
         String activityTitle = activity == null ? "活动" : activity.getTitle();
