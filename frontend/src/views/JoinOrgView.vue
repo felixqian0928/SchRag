@@ -33,11 +33,12 @@
       </el-form>
 
       <div v-else class="flex-gap" style="justify-content: center; margin-top: 8px">
-        <el-button @click="refresh">刷新申请状态</el-button>
-        <el-button type="primary" plain @click="goHome">先去完善个人档案</el-button>
+        <el-button :loading="refreshing" @click="refresh">刷新申请状态</el-button>
+        <el-button type="primary" plain @click="signOut">退出登录</el-button>
       </div>
 
       <div class="muted" style="margin-top: 16px; line-height: 1.8">
+        <template v-if="pending">老师审批通过前，这个账号只能停留在本页；可以先退出登录，稍后回来刷新查看结果。</template>
         邀请码只有拥有者和管理员可以查看；申请提交后老师会在「通知中心」收到提醒，并可以直接同意或拒绝。
       </div>
     </div>
@@ -58,15 +59,40 @@ const store = useUserStore()
 const form = reactive({ inviteCode: '', remark: '' })
 const application = ref<JoinApplicationVO | null>(null)
 const submitting = ref(false)
+const refreshing = ref(false)
 const pending = computed(() => application.value?.status === 'PENDING')
 
-async function refresh() {
+async function load() {
   application.value = await orgApi.myApplication()
   await store.fetchMe()
   if (store.user?.joinStatus === 'ACTIVE') {
-    ElMessage.success('你已加入组织')
     router.replace('/')
   }
+}
+
+async function refresh() {
+  refreshing.value = true
+  try {
+    await load()
+    if (store.user?.joinStatus === 'ACTIVE') {
+      ElMessage.success('你已加入组织')
+      return
+    }
+    if (application.value?.status === 'PENDING') {
+      ElMessage.info('仍在等待老师审批，通过后这里会自动跳转')
+    } else if (application.value?.status === 'REJECTED') {
+      ElMessage.warning('上次申请被拒绝，可修改申请说明后重新提交')
+    } else {
+      ElMessage.info('当前没有加入申请记录')
+    }
+  } finally {
+    refreshing.value = false
+  }
+}
+
+async function signOut() {
+  await store.logout()
+  router.replace('/login')
 }
 
 async function submit() {
@@ -86,11 +112,7 @@ async function submit() {
   }
 }
 
-function goHome() {
-  router.replace('/')
-}
-
-onMounted(refresh)
+onMounted(load)
 </script>
 
 <style scoped>
