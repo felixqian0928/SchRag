@@ -2,14 +2,18 @@
   <div class="page">
     <div class="page-header">
       <div>
-        <h2 class="page-title">我的工作节点</h2>
-        <div class="page-subtitle">在指派给自己的节点下提交素材，提交后进入审批，不直接进正式素材库</div>
+        <h2 class="page-title">{{ store.isOwner ? '全部工作节点' : '我的工作节点' }}</h2>
+        <div class="page-subtitle">
+          {{ store.isOwner
+            ? '拥有者可以给任何活动的任何节点代传素材；提交后进入审批，由你自审并留痕'
+            : '在指派给自己的节点下提交素材，提交后进入审批，不直接进正式素材库' }}
+        </div>
       </div>
       <el-button @click="load">刷新</el-button>
     </div>
 
     <div class="card-block">
-      <el-table v-loading="loading" :data="nodes" empty-text="暂无指派给你的节点">
+      <el-table v-loading="loading" :data="nodes" :empty-text="store.isOwner ? '暂无工作节点' : '暂无指派给你的节点'">
         <el-table-column prop="activityTitle" label="所属活动" min-width="180" />
         <el-table-column prop="name" label="节点" min-width="150" />
         <el-table-column label="类型" width="120">
@@ -152,9 +156,11 @@ import { ElMessage } from 'element-plus'
 import type { UploadFile, UploadFiles } from 'element-plus'
 import { aiApi, materialApi, nodeApi } from '../api'
 import type { AiTagSuggestion, MaterialVO, NodeVO } from '../api/types'
+import { useUserStore } from '../store/user'
 import { fileTypeText, modelLabel, nodeStatusText, nodeStatusType, nodeTypeText } from '../utils/labels'
 
 const router = useRouter()
+const store = useUserStore()
 
 const nodes = ref<NodeVO[]>([])
 const loading = ref(false)

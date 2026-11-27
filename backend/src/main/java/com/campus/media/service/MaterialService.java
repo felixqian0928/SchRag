@@ -106,7 +106,9 @@ public class MaterialService {
         if (node == null) {
             throw BusinessException.notFound("工作节点不存在");
         }
-        if (!assignmentService.isNodeMember(node.getId(), operator.id())) {
+        // 拥有者拥有最大权限：任何活动的任何节点都可以直接代传素材；
+        // 其他角色仍只能在自己被指派的节点下提交
+        if (!operator.isOwner() && !assignmentService.isNodeMember(node.getId(), operator.id())) {
             throw BusinessException.forbidden("只能在指派给自己的节点下提交素材");
         }
         Activity activity = activityMapper.selectById(node.getActivityId());

@@ -48,7 +48,7 @@ public class WorkNodeController {
 
     @GetMapping("/mine")
     public ApiResponse<List<Vos.NodeVO>> mine() {
-        return ApiResponse.ok(workNodeService.listMine(SecurityUtils.currentUserId()));
+        return ApiResponse.ok(workNodeService.listMine(SecurityUtils.currentUser()));
     }
 
     @GetMapping("/{id}")

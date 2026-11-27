@@ -190,8 +190,11 @@ public class WorkNodeService {
         return nodes.stream().map(node -> toVo(node, activityTitle)).toList();
     }
 
-    public List<Vos.NodeVO> listMine(Long userId) {
-        List<WorkNode> nodes = assignmentService.nodesOfUser(userId);
+    public List<Vos.NodeVO> listMine(AuthUser viewer) {
+        // 拥有者拥有最大权限：所有活动的节点都返回，便于直接代传素材
+        List<WorkNode> nodes = viewer.isOwner()
+                ? workNodeMapper.selectList(new LambdaQueryWrapper<WorkNode>().orderByDesc(WorkNode::getId))
+                : assignmentService.nodesOfUser(viewer.id());
         return nodes.stream()
                 .sorted((a, b) -> Long.compare(b.getId(), a.getId()))
                 .map(node -> {
