@@ -83,3 +83,8 @@ export function downloadUrl(materialId: number): string {
   const token = localStorage.getItem('campus_token') || ''
   return `/api/files/material/${materialId}?download=true&token=${encodeURIComponent(token)}`
 }
+
+export function thumbnailUrl(materialId: number): string {
+  const token = localStorage.getItem('campus_token') || ''
+  return `/api/files/material/${materialId}/thumbnail?token=${encodeURIComponent(token)}`
+}

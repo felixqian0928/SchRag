@@ -11,6 +11,7 @@ import com.campus.media.mapper.SysUserMapper;
 import com.campus.media.security.AuthUser;
 import com.campus.media.security.SecurityUtils;
 import com.campus.media.storage.FileStorageService;
+import com.campus.media.service.MaterialThumbnailService;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -41,13 +42,16 @@ public class FileController {
     private final MaterialVersionMapper versionMapper;
     private final FileStorageService fileStorageService;
     private final SysUserMapper userMapper;
+    private final MaterialThumbnailService thumbnailService;
 
     public FileController(MaterialMapper materialMapper, MaterialVersionMapper versionMapper,
-                          FileStorageService fileStorageService, SysUserMapper userMapper) {
+                          FileStorageService fileStorageService, SysUserMapper userMapper,
+                          MaterialThumbnailService thumbnailService) {
         this.materialMapper = materialMapper;
         this.versionMapper = versionMapper;
         this.fileStorageService = fileStorageService;
         this.userMapper = userMapper;
+        this.thumbnailService = thumbnailService;
     }
 
     /**
@@ -108,6 +112,26 @@ public class FileController {
             throw BusinessException.notFound("该版本不存在");
         }
         return stream(version.getFilePath(), version.getFileName(), version.getMimeType(), download, rangeHeader);
+    }
+
+    /**
+     * 视频封面：取首帧转 JPEG，抽不出来回 404，前端回退到图标。
+     */
+    @GetMapping("/material/{materialId}/thumbnail")
+    public ResponseEntity<byte[]> thumbnail(@PathVariable Long materialId) {
+        Material material = materialMapper.selectById(materialId);
+        if (material == null) {
+            throw BusinessException.notFound("素材不存在");
+        }
+        assertReadable(material, SecurityUtils.currentUser());
+        byte[] jpeg = thumbnailService.cover(material);
+        if (jpeg == null) {
+            throw BusinessException.notFound("该素材暂时无法生成封面");
+        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_JPEG)
+                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=86400")
+                .body(jpeg);
     }
 
     private void assertReadable(Material material, AuthUser viewer) {
