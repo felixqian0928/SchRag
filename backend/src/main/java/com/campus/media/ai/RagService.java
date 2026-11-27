@@ -25,11 +25,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * RAG：检索（向量库）→ 拼提示词 → 生成/润色。
@@ -41,6 +44,8 @@ public class RagService {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    /** 带结构化过滤时放大召回量的上限，避免过滤后命中数不足 */
+    private static final int MAX_CANDIDATES = 60;
 
     private final ActivityMapper activityMapper;
     private final MaterialMapper materialMapper;
@@ -69,15 +74,124 @@ public class RagService {
         this.topK = Math.max(1, properties.getAi().getRag().getTopK());
     }
 
-    public List<Vos.AiSearchHit> search(String query, Long activityId, Integer limit) {
-        int size = limit == null || limit <= 0 ? topK : Math.min(limit, 20);
-        List<VectorStore.Hit> hits = vectorStore.search(query, activityId, size);
-        List<Vos.AiSearchHit> result = new ArrayList<>(hits.size());
+    /**
+     * 检索请求：query 走向量相似度，其余字段是结构化过滤条件（题设 H 要求支持活动/时间/类型/标签）。
+     */
+    public record SearchRequest(String query, Long activityId, String bizType, String fileType,
+                                String tag, LocalDateTime from, LocalDateTime to, Integer limit) {
+    }
+
+    public List<Vos.AiSearchHit> search(SearchRequest request) {
+        if (!StringUtils.hasText(request.query())) {
+            throw new BusinessException("请先输入要检索的内容");
+        }
+        int size = request.limit() == null || request.limit() <= 0 ? topK : Math.min(request.limit(), 20);
+        String bizType = normalizeBizType(request.bizType());
+        Set<String> allowed = allowedKeys(request);
+        if (allowed != null && allowed.isEmpty()) {
+            return List.of();
+        }
+        int fetch = allowed == null ? size : Math.min(MAX_CANDIDATES, size * 5);
+        List<VectorStore.Hit> hits = vectorStore.search(request.query().trim(),
+                new VectorStore.Scope(request.activityId(), bizType), fetch);
+        List<Vos.AiSearchHit> result = new ArrayList<>();
         for (VectorStore.Hit hit : hits) {
+            if (allowed != null && !allowed.contains(entityKey(hit.bizType(), hit.bizId()))) {
+                continue;
+            }
             result.add(new Vos.AiSearchHit(hit.bizType(), hit.bizId(), titleOf(hit), hit.content(),
                     Math.round(hit.score() * 1000) / 1000d));
+            if (result.size() >= size) {
+                break;
+            }
         }
         return result;
+    }
+
+    /**
+     * 素材类型、标签、时间只存在于业务表，向量表与 Chroma 都没有这些字段，
+     * 所以先把符合条件的实体 id 查出来当白名单，再对召回结果过滤；
+     * 过滤发生在召回之后，因此上面会放大召回量，避免过滤后不够数。
+     *
+     * @return null 表示不限（这时完全交给向量库）
+     */
+    private Set<String> allowedKeys(SearchRequest request) {
+        String fileType = StringUtils.hasText(request.fileType())
+                ? request.fileType().trim().toUpperCase() : null;
+        String tag = StringUtils.hasText(request.tag()) ? request.tag().trim() : null;
+        LocalDateTime from = request.from();
+        LocalDateTime to = request.to();
+        boolean materialOnly = fileType != null || tag != null;
+        if (!materialOnly && from == null && to == null) {
+            return null;
+        }
+        // 类型与标签是素材独有的维度，指定了就只剩素材
+        if (materialOnly) {
+            List<Long> taggedIds = null;
+            if (tag != null) {
+                taggedIds = tagMapper.selectList(new LambdaQueryWrapper<MaterialTag>()
+                                .like(MaterialTag::getTagName, tag)).stream()
+                        .map(MaterialTag::getMaterialId).distinct().toList();
+                if (taggedIds.isEmpty()) {
+                    return Set.of();
+                }
+            }
+            LambdaQueryWrapper<Material> wrapper = new LambdaQueryWrapper<Material>()
+                    .select(Material::getId)
+                    .eq(Material::getStatus, Material.STATUS_APPROVED);
+            if (fileType != null) {
+                wrapper.eq(Material::getFileType, fileType);
+            }
+            if (taggedIds != null) {
+                wrapper.in(Material::getId, taggedIds);
+            }
+            if (from != null) {
+                wrapper.ge(Material::getCreatedAt, from);
+            }
+            if (to != null) {
+                wrapper.le(Material::getCreatedAt, to);
+            }
+            Set<String> keys = new HashSet<>();
+            materialMapper.selectList(wrapper)
+                    .forEach(item -> keys.add(entityKey(EmbeddingChunk.BIZ_MATERIAL, item.getId())));
+            return keys;
+        }
+        // 只给了时间范围：三类实体各按自己的时间字段过滤
+        Set<String> keys = new HashSet<>();
+        materialMapper.selectList(new LambdaQueryWrapper<Material>()
+                        .select(Material::getId)
+                        .eq(Material::getStatus, Material.STATUS_APPROVED)
+                        .ge(from != null, Material::getCreatedAt, from)
+                        .le(to != null, Material::getCreatedAt, to))
+                .forEach(item -> keys.add(entityKey(EmbeddingChunk.BIZ_MATERIAL, item.getId())));
+        articleMapper.selectList(new LambdaQueryWrapper<Article>()
+                        .select(Article::getId)
+                        .eq(Article::getStatus, Article.STATUS_APPROVED)
+                        .ge(from != null, Article::getCreatedAt, from)
+                        .le(to != null, Article::getCreatedAt, to))
+                .forEach(item -> keys.add(entityKey(EmbeddingChunk.BIZ_ARTICLE, item.getId())));
+        activityMapper.selectList(new LambdaQueryWrapper<Activity>()
+                        .select(Activity::getId)
+                        .ge(from != null, Activity::getStartTime, from)
+                        .le(to != null, Activity::getStartTime, to))
+                .forEach(item -> keys.add(entityKey(EmbeddingChunk.BIZ_ACTIVITY, item.getId())));
+        return keys;
+    }
+
+    private String normalizeBizType(String bizType) {
+        if (!StringUtils.hasText(bizType)) {
+            return null;
+        }
+        String value = bizType.trim().toUpperCase();
+        if (!EmbeddingChunk.BIZ_MATERIAL.equals(value) && !EmbeddingChunk.BIZ_ARTICLE.equals(value)
+                && !EmbeddingChunk.BIZ_ACTIVITY.equals(value)) {
+            throw new BusinessException("不支持的检索类型：" + bizType);
+        }
+        return value;
+    }
+
+    private String entityKey(String bizType, Long bizId) {
+        return bizType + ":" + bizId;
     }
 
     /**
@@ -93,7 +207,7 @@ public class RagService {
         }
 
         String query = buildQuery(activity, keywords);
-        List<VectorStore.Hit> hits = vectorStore.search(query, activityId, topK);
+        List<VectorStore.Hit> hits = vectorStore.search(query, new VectorStore.Scope(activityId, null), topK);
         List<Long> referenceIds = hits.stream()
                 .filter(hit -> EmbeddingChunk.BIZ_MATERIAL.equals(hit.bizType()))
                 .map(VectorStore.Hit::bizId).distinct().toList();

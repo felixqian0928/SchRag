@@ -211,6 +211,37 @@ def main():
     else:
         bad("语义检索无命中")
 
+    # 结构化过滤：活动 / 业务类型 / 素材类型 / 标签 / 时间范围
+    image_query = urllib.parse.urlencode({"query": "舞台表演", "activityId": activity_id,
+                                          "fileType": "IMAGE"})
+    image_hits = call("GET", f"/ai/search?{image_query}", student).get("data", [])
+    check("按素材类型 IMAGE 过滤后仍命中该图片素材",
+          len([h for h in image_hits if h["bizId"] == material_id]), 1)
+
+    doc_query = urllib.parse.urlencode({"query": "舞台表演", "activityId": activity_id,
+                                        "fileType": "DOC"})
+    doc_hits = call("GET", f"/ai/search?{doc_query}", student).get("data", [])
+    check("按素材类型 DOC 过滤后不返回图片素材",
+          len([h for h in doc_hits if h["bizId"] == material_id]), 0)
+
+    if tags:
+        tag_query = urllib.parse.urlencode({"query": "舞台表演", "activityId": activity_id,
+                                            "tag": tags[0]["name"]})
+        tag_hits = call("GET", f"/ai/search?{tag_query}", student).get("data", [])
+        check(f"按标签「{tags[0]['name']}」过滤后仍命中该素材",
+              len([h for h in tag_hits if h["bizId"] == material_id]), 1)
+
+    future_query = urllib.parse.urlencode({"query": "舞台表演", "activityId": activity_id,
+                                           "from": "2099-01-01T00:00:00"})
+    check("按时间范围过滤（起始时间在未来）无命中",
+          len(call("GET", f"/ai/search?{future_query}", student).get("data", [])), 0)
+
+    scope_query = urllib.parse.urlencode({"query": "舞台表演", "activityId": activity_id,
+                                          "bizType": "ACTIVITY"})
+    scope_hits = call("GET", f"/ai/search?{scope_query}", student).get("data", [])
+    check("bizType=ACTIVITY 只返回活动类结果",
+          {h["bizType"] for h in scope_hits} - {"ACTIVITY"}, set())
+
     print("== 8. RAG 辅助撰稿 → 审核")
     article = call("POST", "/articles", student, {
         "activityId": activity_id, "title": "冒烟测试宣传稿", "content": "初稿",

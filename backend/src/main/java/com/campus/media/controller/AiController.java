@@ -11,6 +11,7 @@ import com.campus.media.domain.Material;
 import com.campus.media.mapper.AiTaskLogMapper;
 import com.campus.media.security.SecurityUtils;
 import com.campus.media.service.MaterialService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -58,13 +60,24 @@ public class AiController {
     }
 
     /**
-     * 语义检索（RAG 检索段）：只在已入库素材/已通过稿件/活动信息里检索。
+     * 语义检索（RAG 检索段）：只在已入库素材/已通过稿件/活动信息里检索，
+     * 支持按活动、业务类型、素材类型、标签、时间范围过滤。
      */
     @GetMapping("/search")
     public ApiResponse<List<Vos.AiSearchHit>> search(@RequestParam String query,
                                                      @RequestParam(required = false) Long activityId,
+                                                     @RequestParam(required = false) String bizType,
+                                                     @RequestParam(required = false) String fileType,
+                                                     @RequestParam(required = false) String tag,
+                                                     @RequestParam(required = false)
+                                                     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+                                                     LocalDateTime from,
+                                                     @RequestParam(required = false)
+                                                     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+                                                     LocalDateTime to,
                                                      @RequestParam(required = false) Integer topK) {
-        return ApiResponse.ok(ragService.search(query, activityId, topK));
+        return ApiResponse.ok(ragService.search(new RagService.SearchRequest(
+                query, activityId, bizType, fileType, tag, from, to, topK)));
     }
 
     @PostMapping("/articles/draft")

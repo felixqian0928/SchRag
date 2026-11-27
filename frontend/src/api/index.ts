@@ -126,8 +126,16 @@ export const notificationApi = {
 
 export const aiApi = {
   suggestTags: (materialId: number) => api.post<AiTagSuggestion>(`/ai/materials/${materialId}/tags`),
-  search: (query: string, activityId?: number, topK = 6) =>
-    api.get<AiSearchHit[]>('/ai/search', { query, activityId, topK }),
+  search: (params: {
+    query: string
+    activityId?: number
+    bizType?: string
+    fileType?: string
+    tag?: string
+    from?: string
+    to?: string
+    topK?: number
+  }) => api.get<AiSearchHit[]>('/ai/search', { ...params }),
   draft: (data: { activityId: number; keywords?: string; tone?: string }) =>
     api.post<AiDraft>('/ai/articles/draft', data),
   polish: (content: string, instruction?: string) =>

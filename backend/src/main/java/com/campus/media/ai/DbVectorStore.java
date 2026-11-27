@@ -67,15 +67,20 @@ public class DbVectorStore implements VectorStore {
     }
 
     @Override
-    public List<Hit> search(String query, Long activityId, int topK) {
+    public List<Hit> search(String query, Scope scope, int topK) {
         if (query == null || query.isBlank()) {
             return List.of();
         }
         float[] queryVector = embeddingService.embed(query);
         LambdaQueryWrapper<EmbeddingChunk> wrapper = new LambdaQueryWrapper<EmbeddingChunk>()
                 .orderByDesc(EmbeddingChunk::getId);
+        Long activityId = scope == null ? null : scope.activityId();
+        String bizType = scope == null ? null : scope.bizType();
         if (activityId != null) {
             wrapper.eq(EmbeddingChunk::getActivityId, activityId);
+        }
+        if (bizType != null) {
+            wrapper.eq(EmbeddingChunk::getBizType, bizType);
         }
         wrapper.last("limit " + SCAN_LIMIT);
         List<EmbeddingChunk> chunks = chunkMapper.selectList(wrapper);

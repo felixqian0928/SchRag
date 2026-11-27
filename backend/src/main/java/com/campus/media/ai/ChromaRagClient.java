@@ -93,11 +93,16 @@ public class ChromaRagClient {
         post("/index/delete", body);
     }
 
-    public List<VectorStore.Hit> search(String query, Long activityId, int topK) {
+    public List<VectorStore.Hit> search(String query, VectorStore.Scope scope, int topK) {
         ObjectNode body = mapper.createObjectNode();
         body.put("query", query == null ? "" : query);
+        Long activityId = scope == null ? null : scope.activityId();
+        String bizType = scope == null ? null : scope.bizType();
         if (activityId != null) {
             body.put("activityId", activityId);
+        }
+        if (bizType != null) {
+            body.put("bizType", bizType);
         }
         body.put("topK", topK);
         JsonNode response = post("/search", body);

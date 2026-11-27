@@ -45,13 +45,13 @@ public class RoutingVectorStore implements VectorStore {
     }
 
     @Override
-    public List<Hit> search(String query, Long activityId, int topK) {
+    public List<Hit> search(String query, Scope scope, int topK) {
         if (chromaEnabled && chromaRagClient.available()) {
-            List<Hit> hits = chromaRagClient.search(query, activityId, topK);
+            List<Hit> hits = chromaRagClient.search(query, scope, topK);
             if (!hits.isEmpty()) {
                 return hits;
             }
         }
-        return dbVectorStore.search(query, activityId, topK);
+        return dbVectorStore.search(query, scope, topK);
     }
 }

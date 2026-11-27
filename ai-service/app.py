@@ -164,10 +164,25 @@ class Store:
     def delete(self, biz_type: str, biz_id: int) -> None:
         self.collection.delete(where={"$and": [{"biz_type": biz_type}, {"biz_id": int(biz_id)}]})
 
-    def search(self, query: str, activity_id: int | None, top_k: int) -> list[dict[str, Any]]:
+    def delete_by_activity(self, activity_id: int) -> int:
+        """按活动整体删除切片：清理脚本用，能连已从数据库删掉的历史残留一起清掉。"""
+        before = self.collection.count()
+        self.collection.delete(where={"activity_id": int(activity_id)})
+        return before - self.collection.count()
+
+    def search(self, query: str, activity_id: int | None, biz_type: str | None, top_k: int) -> list[dict[str, Any]]:
         if not query.strip() or self.collection.count() == 0:
             return []
-        where = {"activity_id": int(activity_id)} if activity_id else None
+        clauses = []
+        if activity_id:
+            clauses.append({"activity_id": int(activity_id)})
+        if biz_type:
+            clauses.append({"biz_type": biz_type})
+        where = None
+        if len(clauses) == 1:
+            where = clauses[0]
+        elif clauses:
+            where = {"$and": clauses}
         results = self.store.similarity_search_with_score(query, k=max(1, top_k), filter=where)
         hits: list[dict[str, Any]] = []
         seen: set[tuple[str, int]] = set()
@@ -205,9 +220,14 @@ class DeleteRequest(BaseModel):
     bizId: int
 
 
+class DeleteActivityRequest(BaseModel):
+    activityId: int
+
+
 class SearchRequest(BaseModel):
     query: str = ""
     activityId: int | None = None
+    bizType: str | None = None
     topK: int = 6
 
 
@@ -255,10 +275,16 @@ def delete(request: DeleteRequest) -> dict[str, Any]:
     return {"deleted": True}
 
 
+@app.post("/index/delete-activity")
+def delete_activity(request: DeleteActivityRequest) -> dict[str, Any]:
+    assert store is not None
+    return {"deleted": store.delete_by_activity(request.activityId)}
+
+
 @app.post("/search")
 def search(request: SearchRequest) -> dict[str, Any]:
     assert store is not None
-    hits = store.search(request.query, request.activityId, request.topK)
+    hits = store.search(request.query, request.activityId, request.bizType, request.topK)
     return {"hits": hits}
 
 
