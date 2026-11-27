@@ -48,8 +48,12 @@ JAVA_HOME="C:/Users/Lenovo/.jdks/ms-17.0.16" \
 
 # 2) 用运行态基础镜像（本地已有 eclipse-temurin:17-jre）打运行镜像
 #    backend/.dockerignore 排除了 target，所以构建上下文取 backend/target，jar 用 COPY 相对路径
+#    运行镜像必须装 ffmpeg：JCodec 只解 H.264，手机拍的 H.265 视频要靠 ffmpeg 兜底抽帧，
+#    少了它 AI 识别会退化成「按文件名推断」（与 backend/Dockerfile 的运行阶段保持一致）。
+#    Ubuntu 官方源在这台机器上只有 ~135 KB/s 且偶发 502，所以先切阿里云镜像再装
 cd target
 printf '%s\n' 'FROM eclipse-temurin:17-jre' 'WORKDIR /app' 'ENV TZ=Asia/Shanghai' \
+  "RUN sed -i -e 's|http://archive.ubuntu.com/ubuntu|https://mirrors.aliyun.com/ubuntu|g' -e 's|http://security.ubuntu.com/ubuntu|https://mirrors.aliyun.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources && apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*" \
   'COPY campus-media.jar app.jar' 'EXPOSE 8080' 'ENTRYPOINT ["java","-jar","app.jar"]' > /tmp/runtime.Dockerfile
 docker build -t schrag-backend:latest -f /tmp/runtime.Dockerfile .
 
@@ -66,6 +70,17 @@ cd ../.. && docker compose up -d --force-recreate --no-deps backend
 # 本机 Windows 系统代理（192.168.2.72:7897）会被 Python urllib 用于 localhost，
 # 结果所有请求打到代理上、返回 Express 风格 404（Cannot POST /api/xxx），必须绕开
 NO_PROXY="localhost,127.0.0.1,::1" no_proxy="localhost,127.0.0.1,::1" python scripts/smoke_test.py
+NO_PROXY="localhost,127.0.0.1,::1" no_proxy="localhost,127.0.0.1,::1" python scripts/smoke_test_member.py
 ```
 
-脚本会真的往库里写数据（活动「冒烟测试-校园歌手大赛」+ 素材 + 稿件 + 通知），跑完不会自己清理。
+脚本会真的往库里写数据（活动「冒烟测试-校园歌手大赛」+ 素材 + 稿件 + 通知 + 向量切片），
+跑完不会自己清理。收尾用清理脚本（默认只预览，加 `--yes` 才删）：
+
+```bash
+python scripts/cleanup_smoke_data.py          # 列出将删除的活动与各表行数
+python scripts/cleanup_smoke_data.py --yes    # 13 张表 + 上传文件 + Chroma 切片（按活动整体删）
+```
+
+清理脚本通过 `docker exec` 操作 `campus-mysql` / `campus-backend` / `campus-ai`，
+所以容器必须是起来的状态；执行前 `docker compose ps` 确认 5 个容器都在。
+

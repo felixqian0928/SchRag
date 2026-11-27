@@ -239,8 +239,9 @@ AI 全部走 OpenAI 兼容协议，**不配 Key 也能跑通全流程**（自动
 - 审批人 == 提交人时同样打 `自审` 标记；
 - 身份变更与管理员权限变更只影响之后的操作，历史审批记录不改写（`role_change_log` 留痕）；
 - 身份或权限以数据库为准：JWT 里虽然带着 `role`/`admin`，但每个请求都会重新读库，撤销权限立即生效；
-- 只能在自己负责的节点下提交素材；只能修改自己被驳回的素材；
-- 学生只能看自己被指派的节点，用户列表、待审批队列、全局待审数量只对有管理权限的账号开放；
+- 只能在自己负责（主负责人或工作队伍成员）的节点下提交素材；**拥有者例外：可以给任何活动的任何节点代传素材**；只能修改自己被驳回的素材；
+- 「我的节点」页对拥有者返回全部节点，对其他角色只返回自己被指派的节点；
+- 用户列表、待审批队列、全局待审数量只对有管理权限的账号开放；
 - 工作节点状态只由有管理权限的账号推进，普通成员只能查看；
 - 归档前置条件：所有工作节点已完成、没有待审批的素材与稿件；
 - 归档后活动冻结：不能新增节点、不能提交、不能审批；素材库检索入口保留；
@@ -269,9 +270,9 @@ AI 全部走 OpenAI 兼容协议，**不配 Key 也能跑通全流程**（自动
 | 素材 | `POST /api/materials`（multipart，`files` 可传多个文件一次成批建草稿，返回素材数组；兼容旧的单个 `file` 字段）、`POST /api/materials/{id}/submit`（提交审批）、`POST /api/materials/{id}/resubmit`、`POST /api/materials/{id}/review`、`GET /api/materials/library`、`GET /api/materials/mine`、`GET /api/materials/pending`、`GET /api/materials/{id}/versions|reviews` |
 | 标签 | `POST /api/materials/{id}/tags`、`DELETE /api/materials/{id}/tags/{tagName}` |
 | 稿件 | `POST /api/articles`、`PUT /api/articles/{id}`、`POST /api/articles/{id}/submit`、`POST /api/articles/{id}/review`、`GET /api/articles/pending` |
-| AI | `POST /api/ai/materials/{id}/tags`、`GET /api/ai/search`、`POST /api/ai/articles/draft`、`POST /api/ai/articles/polish`、`GET /api/ai/tasks` |
+| AI | `POST /api/ai/materials/{id}/tags`、`GET /api/ai/search`（`query` 必填，可选 `activityId`、`bizType=MATERIAL/ARTICLE/ACTIVITY`、`fileType`、`tag`、`from`/`to`（ISO 时间）、`topK`）、`POST /api/ai/articles/draft`、`POST /api/ai/articles/polish`、`GET /api/ai/tasks` |
 | 通知 | `GET /api/notifications`、`GET /api/notifications/unread-count`、`POST /api/notifications/{id}/read`、`POST /api/notifications/read-all` |
-| 文件 | `GET /api/files/material/{id}`（图片/视频用 `?token=` 支持 `<img>` 直接展示）、`GET /api/files/avatar/{userId}`（头像） |
+| 文件 | `GET /api/files/material/{id}`（图片/视频用 `?token=` 支持 `<img>` 直接展示，视频支持 Range）、`GET /api/files/material/{id}/thumbnail`（视频首帧封面，抽不出来回 404）、`GET /api/files/avatar/{userId}`（头像） |
 
 ## 七、冒烟测试
 
@@ -281,7 +282,14 @@ AI 全部走 OpenAI 兼容协议，**不配 Key 也能跑通全流程**（自动
 python scripts/smoke_test.py
 ```
 
-覆盖 41 项断言：三角色登录 → 学生读接口受限(403) → 建活动/派工 → 学生不能推进节点状态 → 上传草稿（不进库/不进待审）→ AI 打标 → 确认后提交审批 → 驳回必填理由 → 只填修改说明可重提 → 未改内容不能重提 → 换文件重提（版本链）→ 审批入库 → 语义检索命中 → RAG 初稿（引用已入库素材）→ 稿件审核 → 稿件未改不能重提 → 管理员审批拥有者素材被拒(403) + 待审列表隔离 → 拥有者自审打标 → 节点未完成不能归档 → 完成节点后归档 → 归档后禁止新增 → AI 留痕。
+覆盖 46 项断言：三角色登录 → 学生读接口受限(403) → 建活动/派工 → 学生不能推进节点状态 → 上传草稿（不进库/不进待审）→ AI 打标 → 确认后提交审批 → 驳回必填理由 → 只填修改说明可重提 → 未改内容不能重提 → 换文件重提（版本链）→ 审批入库 → 语义检索命中 → 检索按素材类型/标签/时间/业务类型过滤 → RAG 初稿（引用已入库素材）→ 稿件审核 → 稿件未改不能重提 → 管理员审批拥有者素材被拒(403) + 待审列表隔离 → 拥有者自审打标 → 节点未完成不能归档 → 完成节点后归档 → 归档后禁止新增 → AI 留痕。
+
+两个冒烟脚本都会真的往库里写数据，跑完用清理脚本收尾（默认只预览）：
+
+```bash
+python scripts/cleanup_smoke_data.py          # 列出将删除的活动与各表行数
+python scripts/cleanup_smoke_data.py --yes    # 13 张表 + 上传文件 + Chroma 切片一起删
+```
 
 成员与指派链路（注册带头像 → 邀请码入组 → 通知审批 → 档案/标签 → 候选人 → 忙碌二次确认 → 工作状态）：
 
@@ -289,8 +297,8 @@ python scripts/smoke_test.py
 python scripts/smoke_test_member.py
 ```
 
-最近一次运行结果：`smoke_test.py` `PASS=41 FAIL=0`、`smoke_test_member.py` `PASS=42 FAIL=0`
-（H2 dev 模式、无 AI Key 的本地降级环境实测，2026-11-25）。
+最近一次运行结果：`smoke_test.py` `PASS=46 FAIL=0`（2026-11-27，Docker 完整形态：MySQL 8 + Redis + Chroma + 后端 + Nginx，真实 `qwen-plus`）；
+`smoke_test_member.py` `PASS=42 FAIL=0`（2026-11-25，H2 dev 模式、无 AI Key 的本地降级环境）。
 
 > 本机若开着系统代理，urllib 可能把 localhost 也走代理。脚本已显式绕过代理；
 > 手工调试时可用 `no_proxy=localhost,127.0.0.1`。
@@ -305,11 +313,11 @@ python scripts/smoke_test_member.py
 | MinIO 或本地文件存储 | 本地文件存储（含类型/大小/后缀白名单） | 题设给了二选一；本地存储便于离线演示，`FileStorageService` 可换 MinIO 实现 |
 | 多模态识别：本地 BLIP/CLIP 或 API | 只走视觉大模型 API（默认 `qwen3-vl-plus`，可配） | 题设允许二选一；本地部署视觉模型对答辩机器负担过重 |
 | 前端文件上传组件 | Element Plus `el-upload` 先上传为草稿 → AI 打标 → 学生确认标签 → 提交审批 | 让学生先看到并确认 AI 建议再提交，符合「建议需人工确认」 |
-| 视频内容识别 | 抽帧识别：JCodec 纯 Java 解码，按时间取 3 帧交视觉模型；解不了的编码回退到元信息推断 | 用纯 Java 解码避免在镜像里装 ffmpeg（体积与时区/依赖都更好控）；代价是每个视频多 3 次视觉调用 |
+| 视频内容识别 | 抽帧识别：先用 JCodec 纯 Java 解码，解不了的编码（H.265/HEVC、AV1、ProRes 等）自动回退 ffmpeg，按时间取 3 帧交视觉模型 | 两条路都失败时回退到「文件名 + 说明」推断 |
 
 ## 九、已知限制
 
-- 视频抽帧用 JCodec（纯 Java）解码，支持 H.264/MP4 等常见编码；HEVC/AV1/ProRes 等解不了的会回退到「文件名 + 说明」推断并在界面提示；不做音频识别；
+- 视频抽帧先走 JCodec（纯 Java，H.264/MP4 直接可解），JCodec 解不了的编码（H.265/HEVC、AV1、ProRes）由镜像里的 ffmpeg 兜底；两者都失败才回退到「文件名 + 说明」推断并在界面提示；不做音频识别；
 - `.doc` 只支持 Word 97-2003 格式（HWPF），Word 95 及更早版本会抽取失败并给出告警，不影响人工流程。
 - RAG 服务默认用本地哈希向量，只保证「能用、可离线」；语义精度弱于真实 embedding，正式使用请给 RAG 服务配 `AI_EMBED_API_KEY`（Java 侧同理由 `app.ai.embedding.provider=remote` 控制）。
 - RAG 服务是额外进程；不启动时后端自动回退 `embedding_chunk` 表，功能可用但检索质量下降。
