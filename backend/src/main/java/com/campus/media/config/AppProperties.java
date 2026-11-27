@@ -50,12 +50,20 @@ public class AppProperties {
         private Vision vision = new Vision();
         private Embedding embedding = new Embedding();
         private Rag rag = new Rag();
+        private Video video = new Video();
 
         @Data
         public static class Vision {
             private String baseUrl;
             private String apiKey;
             private String model = "qwen3-vl-plus";
+        }
+
+        @Data
+        public static class Video {
+            /** JCodec 解不了的编码（H.265/AV1/ProRes 等）用这两个命令行工具兜底，留空则只用 JCodec */
+            private String ffmpeg = "ffmpeg";
+            private String ffprobe = "ffprobe";
         }
 
         @Data

@@ -189,7 +189,7 @@ public class AiRecognitionService {
         if (!StringUtils.hasText(recognition)) {
             if (video) {
                 recognition = (frameFailed
-                        ? "视频抽帧失败（编码不受支持或文件损坏），依据文件名与说明推断："
+                        ? "视频抽帧失败（H.265/AV1 等编码或文件损坏），依据文件名与说明推断："
                         : "视频未做抽帧识别，依据文件名与说明推断：") + safe(material.getFileName());
             } else {
                 recognition = "未接入视觉模型，依据文件名与说明推断：" + safe(material.getFileName());
@@ -220,7 +220,8 @@ public class AiRecognitionService {
             if (!visionKey) {
                 note = "未配置视觉模型 API Key（AI_VISION_API_KEY），视频仅按文件名与说明推断标签，需人工确认后随素材进入审批";
             } else if (frameFailed) {
-                note = "视频抽帧失败（编码不受支持或文件损坏），已回退到文件名与说明按本地规则推断，需人工确认后随素材进入审批";
+                note = "视频抽帧失败（H.265/AV1 等编码或文件损坏，JCodec 与 ffmpeg 都没取到画面），"
+                        + "已回退到文件名与说明按本地规则推断，需人工确认后随素材进入审批";
             } else {
                 note = "视觉模型未返回可用的画面描述，已回退到文件名与说明按本地规则推断，需人工确认后随素材进入审批";
             }
