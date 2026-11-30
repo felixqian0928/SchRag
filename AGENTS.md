@@ -23,8 +23,19 @@ docker compose logs -f backend   # 排查后端问题
   `admin` 是「老师身份 + 管理员权限」，`student` 是「学生身份、无管理权限」——身份（role）和
   管理权限（`sys_user.admin_flag`）是分开的两个字段，别把 role 当权限用。
   老库升级用 `backend/src/main/resources/db/upgrade-v3.sql`（新增 major/class_name/admin_flag
-  并把原 ADMIN 迁成 TEACHER + admin_flag=1）。
+  并把原 ADMIN 迁成 TEACHER + admin_flag=1）、`upgrade-v4.sql`（material 新增 file_hash，
+  用于「同一个文件不可重复提交」校验；老数据要顺带补指纹，否则查重对旧素材不生效）。
 - AI Key 走根目录 `.env`（已被 gitignore，不要读取或提交）；未配置时自动降级为本地规则/模板。
+
+## AI 调用与容器网络
+
+- 后端/RAG 的所有出网调用（视觉识别、embedding、文本生成）都从容器里发起。**容器出网只跟 Docker
+  Desktop 的代理设置走**：`ProxyHTTPMode` 为 `manual` 时必须指向一个真实在跑的代理，写死 IP 换网络就会失效
+  （2026-11-30 就是这个原因导致所有 AI 降级成本地规则）。本机现在设成 `system`（Windows 系统代理关闭 = 直连）。
+- 出网自检：`docker exec campus-backend curl -s -o /dev/null -w "%{http_code}\n" https://dashscope.aliyuncs.com/compatible-mode/v1/models`
+  —— `401` 表示容器能出网（只是没带 Key），`000` 表示出不去。
+- 识别失败时界面会显示具体原因（图片太小、网络超时、Key 无效、模型下线），配合
+  `docker compose logs backend` 里的 `大模型调用失败（模型名）` 一起看。
 
 ## 本机 JDK
 
@@ -67,8 +78,9 @@ cd ../.. && docker compose up -d --force-recreate --no-deps backend
 ## 跑端到端冒烟测试
 
 ```bash
-# 本机 Windows 系统代理（192.168.2.72:7897）会被 Python urllib 用于 localhost，
-# 结果所有请求打到代理上、返回 Express 风格 404（Cannot POST /api/xxx），必须绕开
+# 本机若开了 Windows 系统代理（以前是 192.168.2.72:7897，现已关闭）Python urllib 会把
+# localhost 请求也发给代理，结果返回 Express 风格 404（Cannot POST /api/xxx）。
+# 现在系统代理是关的，但保留 NO_PROXY 以防哪天又开代理/连热点时踩到同一个坑
 NO_PROXY="localhost,127.0.0.1,::1" no_proxy="localhost,127.0.0.1,::1" python scripts/smoke_test.py
 NO_PROXY="localhost,127.0.0.1,::1" no_proxy="localhost,127.0.0.1,::1" python scripts/smoke_test_member.py
 ```
