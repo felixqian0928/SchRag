@@ -96,7 +96,7 @@ public class AiController {
     }
 
     /**
-     * AI 调用留痕查询（答辩时说明"AI 可追溯"用）。
+     * AI 调用留痕查询（用于核查"AI 可追溯"）。
      */
     @GetMapping("/tasks")
     public ApiResponse<List<AiTaskLog>> tasks(@RequestParam(required = false) Long materialId,

@@ -184,7 +184,7 @@ AI 全部走 OpenAI 兼容协议，**不配 Key 也能跑通全流程**（自动
 
 向量化方式在 Python 侧同样可配：设置 `AI_EMBED_API_KEY` 后，RAG 服务会把本地哈希向量切换为真实的 OpenAI 兼容 embedding 模型（如 `text-embedding-v3`）。
 
-调用任一模型都会写入 `ai_task_log`（素材、任务类型、模型名、输入/输出摘要、操作人），用于答辩说明「AI 可追溯」。
+调用任一模型都会写入 `ai_task_log`（素材、任务类型、模型名、输入/输出摘要、操作人），用于说明「AI 可追溯」。
 
 ## 五、核心业务与规则实现
 
@@ -311,7 +311,7 @@ python scripts/smoke_test_member.py
 | AI 集成「可使用 LangChain4j」 | Java 侧自写 OpenAI 兼容客户端 + Python 3.12 + FastAPI + LangChain 微服务 | 题设只是允许使用 LangChain4j，并未限定实现；本项目自行扩展 Python 微服务，Java 侧只保留编排、调用与降级，理由是多模态切片/向量化生态更成熟 |
 | Redis（可选） | 已引入：未读数缓存 + JWT 注销黑名单 | 高频读低频写，收益明确；连接失败自动降级，不影响可用性 |
 | MinIO 或本地文件存储 | 本地文件存储（含类型/大小/后缀白名单） | 题设给了二选一；本地存储便于离线演示，`FileStorageService` 可换 MinIO 实现 |
-| 多模态识别：本地 BLIP/CLIP 或 API | 只走视觉大模型 API（默认 `qwen3-vl-plus`，可配） | 题设允许二选一；本地部署视觉模型对答辩机器负担过重 |
+| 多模态识别：本地 BLIP/CLIP 或 API | 只走视觉大模型 API（默认 `qwen3-vl-plus`，可配） | 题设允许二选一；本地部署视觉模型对运行机器负担过重 |
 | 前端文件上传组件 | Element Plus `el-upload` 先上传为草稿 → AI 打标 → 学生确认标签 → 提交审批 | 让学生先看到并确认 AI 建议再提交，符合「建议需人工确认」 |
 | 视频内容识别 | 抽帧识别：先用 JCodec 纯 Java 解码，解不了的编码（H.265/HEVC、AV1、ProRes 等）自动回退 ffmpeg，按时间取 3 帧交视觉模型 | 两条路都失败时回退到「文件名 + 说明」推断 |
 

@@ -195,7 +195,7 @@ CREATE TABLE IF NOT EXISTS ai_task_log (
     created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_ai_task_material (material_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='AI 调用留痕（用于答辩说明 AI 可追溯）';
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='AI 调用留痕（用于核查 AI 可追溯）';
 
 CREATE TABLE IF NOT EXISTS embedding_chunk (
     id          BIGINT       NOT NULL AUTO_INCREMENT,
