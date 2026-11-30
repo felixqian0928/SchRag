@@ -40,7 +40,7 @@
             <el-table-column label="申请人" min-width="170">
               <template #default="{ row }">
                 <div class="member-cell">
-                  <el-avatar :size="30" :src="avatarUrl(row.userId)">{{ row.realName?.slice(0, 1) }}</el-avatar>
+                  <el-avatar :size="30" :src="avatarUrl(row.userId, row.avatarPath)">{{ row.realName?.slice(0, 1) }}</el-avatar>
                   <div>
                     <div>{{ row.realName }}</div>
                     <div class="muted" style="font-size: 12px">{{ row.username }}</div>
@@ -82,7 +82,7 @@
             <el-table-column label="成员" min-width="170">
               <template #default="{ row }">
                 <div class="member-cell">
-                  <el-avatar :size="30" :src="avatarUrl(row.userId)">{{ row.realName?.slice(0, 1) }}</el-avatar>
+                  <el-avatar :size="30" :src="avatarUrl(row.userId, row.avatarPath)">{{ row.realName?.slice(0, 1) }}</el-avatar>
                   <div>
                     <div>
                       {{ row.realName }}
@@ -198,7 +198,7 @@
     <el-drawer v-model="profileDrawer" title="成员档案" size="420px">
       <template v-if="current">
         <div class="member-cell" style="margin-bottom: 16px">
-          <el-avatar :size="52" :src="avatarUrl(current.userId)">{{ current.realName?.slice(0, 1) }}</el-avatar>
+          <el-avatar :size="52" :src="avatarUrl(current.userId, current.avatarPath)">{{ current.realName?.slice(0, 1) }}</el-avatar>
           <div>
             <div style="font-weight: 600">{{ current.realName }}</div>
             <div class="muted">

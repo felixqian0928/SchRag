@@ -10,11 +10,14 @@ import com.campus.media.mapper.RoleChangeLogMapper;
 import com.campus.media.mapper.SysUserMapper;
 import com.campus.media.security.AuthUser;
 import com.campus.media.security.Role;
+import com.campus.media.storage.FileStorageService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class UserService {
@@ -24,15 +27,50 @@ public class UserService {
     private final NotificationService notificationService;
     private final PermissionService permissionService;
     private final MemberService memberService;
+    private final FileStorageService fileStorageService;
+
+    /** 头像上限与注册时保持一致，5MB 足够手机直出的照片 */
+    private static final long AVATAR_MAX_BYTES = 5L * 1024 * 1024;
 
     public UserService(SysUserMapper userMapper, RoleChangeLogMapper roleChangeLogMapper,
                        NotificationService notificationService, PermissionService permissionService,
-                       MemberService memberService) {
+                       MemberService memberService, FileStorageService fileStorageService) {
         this.userMapper = userMapper;
         this.roleChangeLogMapper = roleChangeLogMapper;
         this.notificationService = notificationService;
         this.permissionService = permissionService;
         this.memberService = memberService;
+        this.fileStorageService = fileStorageService;
+    }
+
+    /**
+     * 换头像：任何在册账号都能自己改，不区分身份与权限。
+     * 新文件先落盘再更新记录，旧文件随后删除，避免换到一半留下坏路径。
+     */
+    @Transactional
+    public Vos.UserVO updateAvatar(Long userId, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException("请选择要上传的图片");
+        }
+        if (file.getSize() > AVATAR_MAX_BYTES) {
+            throw new BusinessException("头像不能超过 5MB");
+        }
+        String contentType = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
+        if (!contentType.startsWith("image/")) {
+            throw new BusinessException("头像只能是图片文件（jpg / png / webp）");
+        }
+        SysUser user = permissionService.requireUser(userId);
+        String previous = user.getAvatarPath();
+        user.setAvatarPath(fileStorageService.store(file).relativePath());
+        userMapper.updateById(user);
+        if (StringUtils.hasText(previous) && !previous.equals(user.getAvatarPath())) {
+            try {
+                fileStorageService.delete(previous);
+            } catch (RuntimeException ignored) {
+                // 旧头像删不掉不影响换头像，最多留一个孤儿文件
+            }
+        }
+        return toVo(user);
     }
 
     public static Vos.UserVO toVo(SysUser user, boolean profileCompleted) {

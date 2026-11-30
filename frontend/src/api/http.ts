@@ -73,10 +73,13 @@ export function versionFileUrl(materialId: number, versionNo: number): string {
   return `/api/files/material/${materialId}/version/${versionNo}?token=${encodeURIComponent(token)}`
 }
 
-export function avatarUrl(userId?: number): string {
+export function avatarUrl(userId?: number, avatarPath?: string): string {
   if (!userId) return ''
   const token = localStorage.getItem('campus_token') || ''
-  return `/api/files/avatar/${userId}?token=${encodeURIComponent(token)}`
+  // 带上文件名做版本号：换头像后 URL 变化，浏览器不会继续用旧缓存
+  const version = avatarPath ? avatarPath.split('/').pop() : ''
+  const suffix = version ? `&v=${encodeURIComponent(version)}` : ''
+  return `/api/files/avatar/${userId}?token=${encodeURIComponent(token)}${suffix}`
 }
 
 export function downloadUrl(materialId: number): string {

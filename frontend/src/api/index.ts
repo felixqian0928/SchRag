@@ -30,7 +30,8 @@ export const profileApi = {
     workExperience?: string; skills?: Array<{ name: string; proficiency: number }>
   }) => api.put<MemberProfileVO>('/profile', data),
   setWorkStatus: (workStatus: 'WORKING' | 'OFF') =>
-    api.patch<UserVO>('/profile/work-status', { workStatus })
+    api.patch<UserVO>('/profile/work-status', { workStatus }),
+  uploadAvatar: (form: FormData) => api.upload<UserVO>('/profile/avatar', form)
 }
 
 export const orgApi = {

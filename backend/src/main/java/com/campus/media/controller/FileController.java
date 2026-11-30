@@ -64,7 +64,8 @@ public class FileController {
         if (user == null || !StringUtils.hasText(user.getAvatarPath())) {
             throw BusinessException.notFound("该用户还没有上传头像");
         }
-        return stream(user.getAvatarPath(), "avatar", imageMime(user.getAvatarPath()), false, rangeHeader);
+        return stream(user.getAvatarPath(), "avatar", imageMime(user.getAvatarPath()), false, rangeHeader,
+                "private, no-cache");
     }
 
     private String imageMime(String path) {
@@ -93,7 +94,8 @@ public class FileController {
             throw BusinessException.notFound("素材不存在");
         }
         assertReadable(material, SecurityUtils.currentUser());
-        return stream(material.getFilePath(), material.getFileName(), material.getMimeType(), download, rangeHeader);
+        return stream(material.getFilePath(), material.getFileName(), material.getMimeType(), download, rangeHeader,
+                "private, max-age=60");
     }
 
     @GetMapping("/material/{materialId}/version/{versionNo}")
@@ -111,7 +113,8 @@ public class FileController {
         if (version == null) {
             throw BusinessException.notFound("该版本不存在");
         }
-        return stream(version.getFilePath(), version.getFileName(), version.getMimeType(), download, rangeHeader);
+        return stream(version.getFilePath(), version.getFileName(), version.getMimeType(), download, rangeHeader,
+                "private, max-age=60");
     }
 
     /**
@@ -147,7 +150,7 @@ public class FileController {
      * 否则 Chrome/Edge 会禁用进度条，只能从头顺序播放。
      */
     private ResponseEntity<?> stream(String relativePath, String fileName, String mimeType,
-                                     boolean download, String rangeHeader) {
+                                     boolean download, String rangeHeader, String cacheControl) {
         Path path = Path.of(fileStorageService.resolveAbsolutePath(relativePath));
         long length;
         try {
@@ -180,7 +183,7 @@ public class FileController {
             return ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
                     .contentType(mediaType)
                     .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                    .header(HttpHeaders.CACHE_CONTROL, "private, max-age=60")
+                    .header(HttpHeaders.CACHE_CONTROL, cacheControl)
                     .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                     .header(HttpHeaders.CONTENT_RANGE, "bytes " + start + "-" + end + "/" + length)
                     .contentLength(count)
@@ -189,7 +192,7 @@ public class FileController {
         return ResponseEntity.ok()
                 .contentType(mediaType)
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=60")
+                .header(HttpHeaders.CACHE_CONTROL, cacheControl)
                 .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                 .contentLength(length)
                 .body(new InputStreamResource(fileStorageService.open(relativePath)));

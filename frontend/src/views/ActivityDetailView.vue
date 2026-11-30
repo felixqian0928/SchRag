@@ -54,7 +54,7 @@
             <div class="team-list" style="cursor: pointer" @click="openTeam(row)">
               <el-tooltip v-for="(worker, index) in row.workers" :key="worker.userId"
                 :content="`${worker.realName}${index === 0 ? '（主负责人）' : ''}${worker.forceAssigned ? ' · 时间冲突下指派' : ''}`">
-                <el-avatar :size="26" :src="avatarUrl(worker.userId)" class="team-avatar">
+                <el-avatar :size="26" :src="avatarUrl(worker.userId, worker.avatarPath)" class="team-avatar">
                   {{ worker.realName?.slice(0, 1) }}
                 </el-avatar>
               </el-tooltip>
@@ -216,7 +216,7 @@
           </div>
           <div v-if="group.candidates.length === 0" class="muted" style="padding: 6px 0 12px 16px">暂无</div>
           <div v-for="candidate in group.candidates" :key="candidate.userId" class="candidate-row">
-            <el-avatar :size="34" :src="avatarUrl(candidate.userId)">{{ candidate.realName?.slice(0, 1) }}</el-avatar>
+            <el-avatar :size="34" :src="avatarUrl(candidate.userId, candidate.avatarPath)">{{ candidate.realName?.slice(0, 1) }}</el-avatar>
             <div class="candidate-main">
               <div>
                 <b>{{ candidate.realName }}</b>
@@ -257,7 +257,7 @@
       <div v-if="teamNode">
         <div class="muted" style="margin-bottom: 12px">主负责人不可直接移除，需在「编辑」里改派</div>
         <div v-for="(worker, index) in teamNode.workers" :key="worker.userId" class="candidate-row">
-          <el-avatar :size="32" :src="avatarUrl(worker.userId)">{{ worker.realName?.slice(0, 1) }}</el-avatar>
+          <el-avatar :size="32" :src="avatarUrl(worker.userId, worker.avatarPath)">{{ worker.realName?.slice(0, 1) }}</el-avatar>
           <div class="candidate-main">
             <div>
               {{ worker.realName }}

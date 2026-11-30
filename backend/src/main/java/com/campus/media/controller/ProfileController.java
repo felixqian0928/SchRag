@@ -5,14 +5,18 @@ import com.campus.media.common.BusinessException;
 import com.campus.media.common.Vos;
 import com.campus.media.security.SecurityUtils;
 import com.campus.media.service.MemberService;
+import com.campus.media.service.UserService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -39,9 +43,19 @@ public class ProfileController {
     }
 
     private final MemberService memberService;
+    private final UserService userService;
 
-    public ProfileController(MemberService memberService) {
+    public ProfileController(MemberService memberService, UserService userService) {
         this.memberService = memberService;
+        this.userService = userService;
+    }
+
+    /**
+     * 更换头像：任何在册账号都能改自己的头像。
+     */
+    @PostMapping(value = "/avatar", consumes = "multipart/form-data")
+    public ApiResponse<Vos.UserVO> updateAvatar(@RequestPart("avatar") MultipartFile avatar) {
+        return ApiResponse.ok(userService.updateAvatar(SecurityUtils.currentUserId(), avatar));
     }
 
     @GetMapping("/me")

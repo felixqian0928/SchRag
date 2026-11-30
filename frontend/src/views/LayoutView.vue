@@ -74,7 +74,7 @@
           </el-tooltip>
           <el-dropdown @command="onCommand">
             <span class="user-chip">
-              <el-avatar :size="28" :src="avatarUrl(store.user?.id)">
+              <el-avatar :size="28" :src="avatarUrl(store.user?.id, store.user?.avatarPath)">
                 {{ store.displayName?.slice(0, 1) }}
               </el-avatar>
               {{ store.displayName }}
