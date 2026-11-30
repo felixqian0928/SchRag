@@ -98,6 +98,12 @@ public final class Vos {
                             String changeNote, String submitterName, LocalDateTime submittedAt) {
     }
 
+    /** 稿件版本：带正文，便于点击某条版本记录直接回看/回填内容 */
+    public record ArticleVersionVO(Integer versionNo, String content, String changeNote,
+                                   String submitterName, LocalDateTime submittedAt,
+                                   boolean current, boolean deletable) {
+    }
+
     public record ReviewVO(Integer versionNo, String submitterName, LocalDateTime submittedAt,
                            String reviewerName, String result, String reason,
                            boolean selfReview, LocalDateTime reviewedAt) {

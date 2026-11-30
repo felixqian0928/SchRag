@@ -8,6 +8,7 @@ import com.campus.media.service.ArticleService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -64,8 +65,14 @@ public class ArticleController {
     }
 
     @GetMapping("/{id}/versions")
-    public ApiResponse<List<Vos.VersionVO>> versions(@PathVariable Long id) {
+    public ApiResponse<List<Vos.ArticleVersionVO>> versions(@PathVariable Long id) {
         return ApiResponse.ok(articleService.versions(id, SecurityUtils.currentUser()));
+    }
+
+    @DeleteMapping("/{id}/versions/{versionNo}")
+    public ApiResponse<Void> deleteVersion(@PathVariable Long id, @PathVariable Integer versionNo) {
+        articleService.deleteVersion(id, versionNo, SecurityUtils.currentUser());
+        return ApiResponse.ok(null);
     }
 
     @PostMapping

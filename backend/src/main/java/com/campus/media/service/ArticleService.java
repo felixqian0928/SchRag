@@ -28,6 +28,7 @@ import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -124,19 +125,24 @@ public class ArticleService {
         if (StringUtils.hasText(title)) {
             article.setTitle(title.trim());
         }
+        String nextContent = content == null ? "" : content;
+        ArticleVersion current = versionOf(articleId, article.getCurrentVersion());
+        String currentContent = current == null || current.getContent() == null ? "" : current.getContent();
+        boolean contentChanged = !currentContent.equals(nextContent);
+
         if (Article.STATUS_REJECTED.equals(article.getStatus())) {
             int nextVersion = article.getCurrentVersion() + 1;
-            saveVersion(articleId, nextVersion, content, StringUtils.hasText(changeNote)
+            saveVersion(articleId, nextVersion, nextContent, StringUtils.hasText(changeNote)
                     ? changeNote : "按审批意见修改", operator.id());
             article.setCurrentVersion(nextVersion);
-        } else {
-            ArticleVersion current = versionOf(articleId, article.getCurrentVersion());
-            if (current == null) {
-                saveVersion(articleId, article.getCurrentVersion(), content, "保存草稿", operator.id());
-            } else {
-                current.setContent(content == null ? "" : content);
-                versionMapper.updateById(current);
-            }
+        } else if (contentChanged) {
+            // 正文有变化才生成新版本；内容没动时只更新标题，不产生空版本
+            int nextVersion = article.getCurrentVersion() + 1;
+            saveVersion(articleId, nextVersion, nextContent,
+                    StringUtils.hasText(changeNote) ? changeNote : "保存草稿", operator.id());
+            article.setCurrentVersion(nextVersion);
+        } else if (current == null) {
+            saveVersion(articleId, article.getCurrentVersion(), nextContent, "保存草稿", operator.id());
         }
         article.setStatus(STATUS_DRAFT);
         articleMapper.updateById(article);
@@ -308,17 +314,63 @@ public class ArticleService {
         return result.stream().filter(item -> !"OWNER".equals(item.authorRole())).toList();
     }
 
-    public List<Vos.VersionVO> versions(Long articleId, AuthUser viewer) {
+    public List<Vos.ArticleVersionVO> versions(Long articleId, AuthUser viewer) {
         Article article = require(articleId);
         assertReadable(article, viewer);
         List<ArticleVersion> versions = versionMapper.selectList(new LambdaQueryWrapper<ArticleVersion>()
                 .eq(ArticleVersion::getArticleId, articleId)
                 .orderByDesc(ArticleVersion::getVersionNo));
         Map<Long, String> names = userNames(versions.stream().map(ArticleVersion::getSubmittedBy).toList());
-        return versions.stream().map(item -> new Vos.VersionVO(item.getVersionNo(), "稿件正文",
-                (long) (item.getContent() == null ? 0 : item.getContent().length()), null,
-                item.getChangeNote(), names.getOrDefault(item.getSubmittedBy(), "未知"),
-                item.getSubmittedAt())).toList();
+        // 有过审批记录的版本属于留痕，不允许删除
+        Set<Integer> reviewed = new HashSet<>(reviewMapper.selectList(new LambdaQueryWrapper<ArticleReview>()
+                        .eq(ArticleReview::getArticleId, articleId))
+                .stream().map(ArticleReview::getVersionNo).toList());
+        boolean editableStatus = STATUS_DRAFT.equals(article.getStatus())
+                || Article.STATUS_REJECTED.equals(article.getStatus());
+        boolean canDeleteAny = editableStatus && article.getAuthorId().equals(viewer.id()) && versions.size() > 1;
+        return versions.stream().map(item -> new Vos.ArticleVersionVO(
+                item.getVersionNo(), item.getContent(), item.getChangeNote(),
+                names.getOrDefault(item.getSubmittedBy(), "未知"), item.getSubmittedAt(),
+                item.getVersionNo().equals(article.getCurrentVersion()),
+                canDeleteAny && !reviewed.contains(item.getVersionNo()))).toList();
+    }
+
+    /**
+     * 删除某个版本记录：只允许作者本人在草稿/驳回状态下删除，
+     * 有审批记录的版本、以及最后一个版本不允许删。
+     */
+    @Transactional
+    public void deleteVersion(Long articleId, Integer versionNo, AuthUser operator) {
+        Article article = require(articleId);
+        if (!article.getAuthorId().equals(operator.id())) {
+            throw BusinessException.forbidden("只能删除自己稿件的版本记录");
+        }
+        if (!STATUS_DRAFT.equals(article.getStatus()) && !Article.STATUS_REJECTED.equals(article.getStatus())) {
+            throw new BusinessException("审批中或已通过的稿件不能删除版本记录");
+        }
+        ArticleVersion target = versionOf(articleId, versionNo);
+        if (target == null) {
+            throw BusinessException.notFound("该版本不存在");
+        }
+        Long reviewed = reviewMapper.selectCount(new LambdaQueryWrapper<ArticleReview>()
+                .eq(ArticleReview::getArticleId, articleId)
+                .eq(ArticleReview::getVersionNo, versionNo));
+        if (reviewed != null && reviewed > 0) {
+            throw new BusinessException("该版本有审批记录，不能删除");
+        }
+        Long total = versionMapper.selectCount(new LambdaQueryWrapper<ArticleVersion>()
+                .eq(ArticleVersion::getArticleId, articleId));
+        if (total == null || total <= 1) {
+            throw new BusinessException("至少要保留一个版本");
+        }
+        versionMapper.deleteById(target.getId());
+        if (versionNo.equals(article.getCurrentVersion())) {
+            Integer latest = versionMapper.selectList(new LambdaQueryWrapper<ArticleVersion>()
+                            .eq(ArticleVersion::getArticleId, articleId)).stream()
+                    .map(ArticleVersion::getVersionNo).max(Integer::compareTo).orElse(1);
+            article.setCurrentVersion(latest);
+            articleMapper.updateById(article);
+        }
     }
 
     public Vos.ReviewVO lastReview(Long articleId) {

@@ -43,14 +43,13 @@
           <div class="editor-side">
             <div class="card-block">
               <div class="flex-between" style="margin-bottom: 10px">
-                <b>AI 辅助（RAG）</b>
+                <b>问问AI</b>
                 <el-tag size="small" type="success">建议</el-tag>
               </div>
               <el-input v-model="keywords" placeholder="写作要点：舞台亮点、颁奖、观众反应" />
-              <el-select v-model="tone" style="width: 100%; margin-top: 8px">
-                <el-option label="正式、简洁" value="正式、简洁" />
-                <el-option label="活泼、有现场感" value="活泼、有现场感" />
-                <el-option label="新闻通稿风格" value="新闻通稿风格" />
+              <el-select v-model="tone" clearable style="width: 100%; margin-top: 8px"
+                placeholder="写作风格，如：新闻通稿风格">
+                <el-option v-for="item in toneOptions" :key="item" :label="item" :value="item" />
               </el-select>
               <div class="flex-gap" style="margin-top: 10px">
                 <el-button type="success" :loading="drafting" :disabled="!editable" @click="generateDraft">
@@ -69,8 +68,12 @@
               <div class="ref-list">
                 <div v-if="references.length === 0" class="muted">该活动还没有审批通过的素材</div>
                 <div v-for="item in references" :key="item.id" class="ref-item">
-                  <div class="ref-title">{{ item.title }}</div>
-                  <div class="muted ref-desc" :title="item.description || '（无说明）'">{{ item.description || '（无说明）' }}</div>
+                  <el-link type="primary" :underline="false" class="ref-title" @click="openReference(item)">
+                    {{ item.title }}
+                  </el-link>
+                  <div v-if="item.description" class="muted ref-desc" :title="item.description">
+                    {{ item.description }}
+                  </div>
                   <div class="tag-list" style="margin-top: 4px">
                     <el-tag v-for="tag in item.tags" :key="tag" size="small">{{ tag }}</el-tag>
                   </div>
@@ -84,10 +87,20 @@
                 <el-button text size="small" @click="loadVersions">刷新</el-button>
               </div>
               <div class="version-list">
-                <div v-for="version in versions" :key="version.versionNo" class="ref-item">
+                <div v-for="version in versions" :key="version.versionNo" class="ref-item version-item"
+                  :class="{ current: version.current }" @click="showVersion(version)">
                   <div class="flex-between">
-                    <span>第 {{ version.versionNo }} 版 · {{ version.submitterName }}</span>
-                    <span class="muted">{{ version.submittedAt }}</span>
+                    <span>
+                      第 {{ version.versionNo }} 版 · {{ version.submitterName }}
+                      <el-tag v-if="version.current" size="small" type="success" style="margin-left: 4px">当前</el-tag>
+                      <el-tag v-if="viewingVersionNo === version.versionNo" size="small" type="warning"
+                        style="margin-left: 4px">正在查看</el-tag>
+                    </span>
+                    <span class="version-right">
+                      <span class="muted">{{ version.submittedAt }}</span>
+                      <el-button v-if="version.deletable" text type="danger" size="small" class="version-del"
+                        @click.stop="removeVersion(version)">✕</el-button>
+                    </span>
                   </div>
                   <div class="muted">{{ version.changeNote || '（无说明）' }}</div>
                 </div>
@@ -97,6 +110,31 @@
         </el-col>
       </el-row>
     </div>
+    <el-dialog v-model="referenceVisible" title="素材详情" width="520px">
+      <template v-if="activeReference">
+        <div class="ref-dialog-title">{{ activeReference.title }}</div>
+        <div class="ref-dialog-row">
+          <span class="muted">类型</span>
+          <span>{{ fileTypeText[activeReference.fileType] || activeReference.fileType }}</span>
+        </div>
+        <div v-if="activeReference.description" class="ref-dialog-row">
+          <span class="muted">说明</span>
+          <span>{{ activeReference.description }}</span>
+        </div>
+        <div v-if="activeReference.tags.length" class="ref-dialog-row">
+          <span class="muted">标签</span>
+          <span class="tag-list">
+            <el-tag v-for="tag in activeReference.tags" :key="tag" size="small">{{ tag }}</el-tag>
+          </span>
+        </div>
+        <div v-if="!activeReference.description" class="muted" style="margin-top: 8px">
+          该素材没有填写说明，标签由 AI 识别 + 人工确认生成。
+        </div>
+      </template>
+      <template #footer>
+        <el-button @click="referenceVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -105,8 +143,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { activityApi, aiApi, articleApi } from '../api'
-import type { ArticleVO, VersionVO } from '../api/types'
-import { articleStatusText, articleStatusType, modelLabel } from '../utils/labels'
+import type { ArticleVersionVO, ArticleVO } from '../api/types'
+import { articleStatusText, articleStatusType, fileTypeText, modelLabel } from '../utils/labels'
 import { useUserStore } from '../store/user'
 
 const route = useRoute()
@@ -117,11 +155,17 @@ const articleId = computed(() => Number(route.params.id))
 const article = ref<ArticleVO | null>(null)
 const title = ref('')
 const content = ref('')
-const versions = ref<VersionVO[]>([])
-const references = ref<Array<{ id: number; title: string; fileType: string; description?: string; tags: string[] }>>([])
+const versions = ref<ArticleVersionVO[]>([])
+type ReferenceItem = { id: number; title: string; fileType: string; description?: string; tags: string[] }
+const references = ref<ReferenceItem[]>([])
+const referenceVisible = ref(false)
+const activeReference = ref<ReferenceItem | null>(null)
+const viewingVersionNo = ref<number | null>(null)
 
 const keywords = ref('')
-const tone = ref('正式、简洁')
+const tone = ref('')
+/** 可选文风：后端会把它拼进提示词，新增风格模型同样能写 */
+const toneOptions = ['正式、简洁', '活泼、有现场感', '温情叙事', '新闻特写', '简明快讯', '严谨客观']
 const drafting = ref(false)
 const polishing = ref(false)
 const saving = ref(false)
@@ -139,6 +183,7 @@ async function load() {
   article.value = detail
   title.value = detail.title
   content.value = detail.content || ''
+  viewingVersionNo.value = detail.currentVersion
   const refs = await activityApi.referenceMaterials(detail.activityId, 20)
   references.value = refs
   await loadVersions()
@@ -149,12 +194,43 @@ async function loadVersions() {
   versions.value = await articleApi.versions(article.value.id)
 }
 
+/** 点版本记录：左侧正文立刻换成该版本的内容 */
+function showVersion(version: ArticleVersionVO) {
+  content.value = version.content || ''
+  viewingVersionNo.value = version.versionNo
+  ElMessage.info(`正在查看第 ${version.versionNo} 版，可直接编辑后另存为新版本`)
+}
+
+async function removeVersion(version: ArticleVersionVO) {
+  if (!article.value) return
+  try {
+    await ElMessageBox.confirm(
+      `确认删除第 ${version.versionNo} 版（${version.changeNote || '无说明'}）？删除后不可恢复。`,
+      '删除版本记录', { type: 'warning', confirmButtonText: '确认删除', confirmButtonClass: 'el-button--danger' })
+  } catch {
+    return
+  }
+  await articleApi.deleteVersion(article.value.id, version.versionNo)
+  if (viewingVersionNo.value === version.versionNo) viewingVersionNo.value = null
+  const detail = await articleApi.detail(article.value.id)
+  article.value = detail
+  content.value = detail.content || ''
+  await loadVersions()
+  ElMessage.success('版本记录已删除')
+}
+
+function openReference(item: ReferenceItem) {
+  activeReference.value = item
+  referenceVisible.value = true
+}
+
 async function saveDraft() {
   if (!article.value) return
   if (!title.value.trim()) {
     ElMessage.warning('请填写标题')
     return
   }
+  const beforeVersion = article.value.currentVersion
   saving.value = true
   try {
     article.value = await articleApi.save(article.value.id, {
@@ -162,7 +238,12 @@ async function saveDraft() {
       content: content.value,
       changeNote: '保存草稿'
     })
-    ElMessage.success('草稿已保存')
+    if (article.value.currentVersion === beforeVersion) {
+      ElMessage.info('内容没有变化，未生成新版本')
+    } else {
+      viewingVersionNo.value = article.value.currentVersion
+      ElMessage.success(`已保存为第 ${article.value.currentVersion} 版`)
+    }
     await loadVersions()
   } finally {
     saving.value = false
@@ -230,12 +311,25 @@ async function polish() {
   }
   polishing.value = true
   try {
+    const before = content.value
     const result = await aiApi.polish(content.value, '保持校园宣传稿风格')
     if (result.aiGenerated) {
       content.value = result.content
     }
     aiNotice.value = `${result.notice}（模型：${modelLabel(result.model)}）`
-    ElMessage.success(result.aiGenerated ? '已润色' : '已做本地格式整理')
+    if (article.value && content.value !== before) {
+      // 润色结果直接落库成一个新版本，版本记录里能看到「AI 润色」
+      article.value = await articleApi.save(article.value.id, {
+        title: title.value.trim(),
+        content: content.value,
+        changeNote: result.aiGenerated ? 'AI 润色' : '本地格式整理'
+      })
+      viewingVersionNo.value = article.value.currentVersion
+      await loadVersions()
+      ElMessage.success(result.aiGenerated ? '已润色，并生成新版本记录' : '已做本地格式整理，并生成新版本记录')
+    } else {
+      ElMessage.success(result.aiGenerated ? '已润色' : '已做本地格式整理')
+    }
   } finally {
     polishing.value = false
   }
@@ -340,6 +434,58 @@ onMounted(load)
   padding: 6px 0;
   border-bottom: 1px dashed #ebeef5;
   font-size: 12px;
+}
+
+
+.version-item {
+  cursor: pointer;
+  border-radius: 6px;
+  padding-left: 6px;
+  padding-right: 6px;
+  transition: background 0.15s;
+}
+
+.version-item:hover {
+  background: #f5f7fa;
+}
+
+.version-item.current {
+  background: #f0f9eb;
+}
+
+.version-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.version-del {
+  padding: 0 4px;
+  height: 20px;
+  min-height: 20px;
+}
+
+.ref-dialog-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.ref-dialog-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.ref-dialog-row > .muted {
+  flex: 0 0 36px;
+}
+
+.ref-title {
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .ref-desc {

@@ -1,5 +1,6 @@
 import { api } from './http'
 import type {
+  ArticleVersionVO,
   ActivityVO, AiDraft, AiPolish, AiSearchHit, AiTagSuggestion, AiTaskLog, ArticleVO,
   AssignmentPlanVO, CandidateVO, DashboardVO, InviteVO, JoinApplicationVO, MaterialVO,
   MemberProfileVO, NodeVO, NodeWorkerVO, NotificationVO, ReviewVO, UserVO, VersionVO
@@ -108,7 +109,9 @@ export const articleApi = {
   list: (params?: Record<string, unknown>) => api.get<ArticleVO[]>('/articles', params),
   pending: () => api.get<ArticleVO[]>('/articles/pending'),
   detail: (id: number) => api.get<ArticleVO>(`/articles/${id}`),
-  versions: (id: number) => api.get<VersionVO[]>(`/articles/${id}/versions`),
+  versions: (id: number) => api.get<ArticleVersionVO[]>(`/articles/${id}/versions`),
+  deleteVersion: (id: number, versionNo: number) =>
+    api.del<void>(`/articles/${id}/versions/${versionNo}`),
   create: (data: { activityId: number; title: string; content?: string }) =>
     api.post<ArticleVO>('/articles', data),
   save: (id: number, data: { title?: string; content?: string; changeNote?: string }) =>

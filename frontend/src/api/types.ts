@@ -198,6 +198,16 @@ export interface ArticleVO {
   updatedAt: string
 }
 
+export interface ArticleVersionVO {
+  versionNo: number
+  content?: string
+  changeNote?: string
+  submitterName: string
+  submittedAt: string
+  current: boolean
+  deletable: boolean
+}
+
 export interface VersionVO {
   versionNo: number
   fileName: string
