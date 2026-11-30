@@ -128,4 +128,12 @@ public class MaterialController {
     public ApiResponse<List<Vos.TagVO>> removeTag(@PathVariable Long id, @PathVariable String tagName) {
         return ApiResponse.ok(materialService.removeTag(id, tagName, SecurityUtils.currentUser()));
     }
+
+    /**
+     * 删除已入库素材：软删除，行保留用于留痕，上传者会收到通知。
+     */
+    @DeleteMapping("/{id}")
+    public ApiResponse<Vos.MaterialVO> delete(@PathVariable Long id) {
+        return ApiResponse.ok(materialService.delete(id, SecurityUtils.currentUser()));
+    }
 }

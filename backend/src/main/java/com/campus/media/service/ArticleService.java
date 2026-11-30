@@ -1,7 +1,9 @@
 package com.campus.media.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.campus.media.ai.KnowledgeIndexer;
+import com.campus.media.common.AfterCommit;
 import com.campus.media.common.BusinessException;
 import com.campus.media.common.Vos;
 import com.campus.media.domain.Activity;
@@ -222,6 +224,18 @@ public class ArticleService {
         }
 
         boolean selfReview = permissionService.isSelfReview(article.getAuthorId(), operator.id());
+
+        // 与素材审批同一套并发兜底：只有第一个事务能把状态从待审核改掉，重复点提交不会插出两条审核记录
+        Article statusPatch = new Article();
+        statusPatch.setStatus(approved ? Article.STATUS_APPROVED : Article.STATUS_REJECTED);
+        int changed = articleMapper.update(statusPatch, new LambdaUpdateWrapper<Article>()
+                .eq(Article::getId, articleId)
+                .eq(Article::getStatus, Article.STATUS_PENDING));
+        if (changed == 0) {
+            throw new BusinessException("该稿件已被审核过，请刷新后查看最新状态");
+        }
+        article.setStatus(statusPatch.getStatus());
+
         ArticleReview review = new ArticleReview();
         review.setArticleId(articleId);
         review.setVersionNo(article.getCurrentVersion());
@@ -231,15 +245,15 @@ public class ArticleService {
         review.setIsSelfReview(selfReview ? 1 : 0);
         reviewMapper.insert(review);
 
-        article.setStatus(approved ? Article.STATUS_APPROVED : Article.STATUS_REJECTED);
-        articleMapper.updateById(article);
         notificationService.markHandled(operator.id(), Notification.TYPE_ARTICLE_SUBMITTED, articleId);
 
         Activity activity = activityMapper.selectById(article.getActivityId());
         String activityTitle = activity == null ? "活动" : activity.getTitle();
         if (approved) {
             ArticleVersion version = versionOf(articleId, article.getCurrentVersion());
-            knowledgeIndexer.indexArticle(article, version == null ? "" : version.getContent());
+            String content = version == null ? "" : version.getContent();
+            AfterCommit.run("稿件《" + article.getTitle() + "》写入向量库",
+                    () -> knowledgeIndexer.indexArticle(article, content));
             notificationService.notify(article.getAuthorId(), Notification.TYPE_ARTICLE_APPROVED, articleId,
                     "ARTICLE", "你在《" + activityTitle + "》的稿件《" + article.getTitle() + "》已通过审核",
                     "VIEW_ACTIVITY");

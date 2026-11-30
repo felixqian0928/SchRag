@@ -2,6 +2,7 @@ package com.campus.media.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.campus.media.ai.KnowledgeIndexer;
+import com.campus.media.common.AfterCommit;
 import com.campus.media.common.BusinessException;
 import com.campus.media.common.Vos;
 import com.campus.media.domain.Activity;
@@ -95,7 +96,8 @@ public class ActivityService {
         activity.setStatus(Activity.STATUS_ONGOING);
         activity.setCreatedBy(operator.id());
         activityMapper.insert(activity);
-        knowledgeIndexer.indexActivity(activity);
+        AfterCommit.run("活动《" + activity.getTitle() + "》写入向量库",
+                () -> knowledgeIndexer.indexActivity(activity));
         return toVo(activity, userNames());
     }
 
@@ -112,7 +114,8 @@ public class ActivityService {
         activity.setStartTime(startTime);
         activity.setLocation(location);
         activityMapper.updateById(activity);
-        knowledgeIndexer.indexActivity(activity);
+        AfterCommit.run("活动《" + activity.getTitle() + "》写入向量库",
+                () -> knowledgeIndexer.indexActivity(activity));
         return toVo(activity, userNames());
     }
 

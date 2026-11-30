@@ -1,7 +1,9 @@
 package com.campus.media.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.campus.media.ai.KnowledgeIndexer;
+import com.campus.media.common.AfterCommit;
 import com.campus.media.common.BusinessException;
 import com.campus.media.common.Vos;
 import com.campus.media.domain.Activity;
@@ -26,9 +28,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.InputStream;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -123,29 +129,93 @@ public class MaterialService {
         }
 
         boolean multi = valid.size() > 1;
+        // 先把文件落盘、算出指纹再统一校验：任何一个重复就整批回滚，不留下半成品文件和脏数据
+        List<FileStorageService.StoredFile> stored = new ArrayList<>(valid.size());
+        for (MultipartFile file : valid) {
+            stored.add(fileStorageService.store(file));
+        }
+        List<String> hashes = new ArrayList<>(stored.size());
+        Set<String> seenInBatch = new HashSet<>();
+        for (FileStorageService.StoredFile item : stored) {
+            String hash = sha256Of(item.relativePath());
+            hashes.add(hash);
+            if (!seenInBatch.add(hash)) {
+                discard(stored);
+                throw new BusinessException("不可重复提交：本次上传里《" + item.originalName()
+                        + "》出现了两份内容完全相同的文件");
+            }
+            Material duplicate = findDuplicate(hash, null);
+            if (duplicate != null) {
+                discard(stored);
+                throw new BusinessException("不可重复提交：该文件与已有素材《" + duplicate.getTitle()
+                        + "》内容完全相同，请勿重复上传");
+            }
+        }
+
         List<Material> saved = new ArrayList<>();
-        for (int index = 0; index < valid.size(); index++) {
-            FileStorageService.StoredFile stored = fileStorageService.store(valid.get(index));
+        for (int index = 0; index < stored.size(); index++) {
+            FileStorageService.StoredFile file = stored.get(index);
             Material material = new Material();
             material.setActivityId(node.getActivityId());
             material.setWorkNodeId(node.getId());
             material.setUploaderId(operator.id());
             material.setTitle(multi ? title.trim() + " · " + (index + 1) : title.trim());
-            material.setFileType(stored.fileType());
-            material.setFilePath(stored.relativePath());
-            material.setFileName(stored.originalName());
-            material.setFileSize(stored.size());
-            material.setMimeType(stored.contentType());
+            material.setFileType(file.fileType());
+            material.setFilePath(file.relativePath());
+            material.setFileName(file.originalName());
+            material.setFileSize(file.size());
+            material.setMimeType(file.contentType());
+            material.setFileHash(hashes.get(index));
             material.setDescription(description);
             material.setCurrentVersion(1);
             material.setStatus(Material.STATUS_DRAFT);
             materialMapper.insert(material);
 
-            saveVersion(material, 1, stored.relativePath(), stored.originalName(), stored.size(),
-                    stored.contentType(), description, "首次上传", operator.id());
+            saveVersion(material, 1, file.relativePath(), file.originalName(), file.size(),
+                    file.contentType(), description, "首次上传", operator.id());
             saved.add(material);
         }
         return toVos(saved);
+    }
+
+    /** 整批校验失败时把已经落盘的文件删掉，避免留下没人引用的孤儿文件 */
+    private void discard(List<FileStorageService.StoredFile> stored) {
+        for (FileStorageService.StoredFile item : stored) {
+            try {
+                fileStorageService.delete(item.relativePath());
+            } catch (RuntimeException ignored) {
+                // 清理失败不影响主流程，最多留一个孤儿文件
+            }
+        }
+    }
+
+    /** 按内容指纹找重复素材；已软删除的不算，允许重新提交同一份文件 */
+    private Material findDuplicate(String fileHash, Long excludeMaterialId) {
+        if (!StringUtils.hasText(fileHash)) {
+            return null;
+        }
+        LambdaQueryWrapper<Material> wrapper = new LambdaQueryWrapper<Material>()
+                .eq(Material::getFileHash, fileHash)
+                .ne(Material::getStatus, Material.STATUS_DELETED)
+                .last("LIMIT 1");
+        if (excludeMaterialId != null) {
+            wrapper.ne(Material::getId, excludeMaterialId);
+        }
+        return materialMapper.selectOne(wrapper);
+    }
+
+    private String sha256Of(String relativePath) {
+        try (InputStream in = fileStorageService.open(relativePath)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                digest.update(buffer, 0, read);
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (Exception ex) {
+            throw new BusinessException("计算文件指纹失败：" + ex.getMessage());
+        }
     }
 
     /**
@@ -207,11 +277,19 @@ public class MaterialService {
         int nextVersion = material.getCurrentVersion() + 1;
         if (hasNewFile) {
             FileStorageService.StoredFile stored = fileStorageService.store(file);
+            String hash = sha256Of(stored.relativePath());
+            Material duplicate = findDuplicate(hash, material.getId());
+            if (duplicate != null) {
+                fileStorageService.delete(stored.relativePath());
+                throw new BusinessException("不可重复提交：该文件与已有素材《" + duplicate.getTitle()
+                        + "》内容完全相同，请勿重复上传");
+            }
             material.setFilePath(stored.relativePath());
             material.setFileName(stored.originalName());
             material.setFileSize(stored.size());
             material.setMimeType(stored.contentType());
             material.setFileType(stored.fileType());
+            material.setFileHash(hash);
             saveVersion(material, nextVersion, stored.relativePath(), stored.originalName(), stored.size(),
                     stored.contentType(), nextDescription, versionNote, operator.id());
         } else {
@@ -260,6 +338,19 @@ public class MaterialService {
         }
 
         boolean selfReview = permissionService.isSelfReview(material.getUploaderId(), operator.id());
+
+        // 并发兜底：状态只能从「待审批」改一次。重复点击或并发审批拿不到行就直接失败，
+        // 不会插出第二条审批记录，也不会卡在锁等待上。
+        Material statusPatch = new Material();
+        statusPatch.setStatus(approved ? Material.STATUS_APPROVED : Material.STATUS_REJECTED);
+        int changed = materialMapper.update(statusPatch, new LambdaUpdateWrapper<Material>()
+                .eq(Material::getId, material.getId())
+                .eq(Material::getStatus, Material.STATUS_PENDING));
+        if (changed == 0) {
+            throw new BusinessException("该素材已被审批过，请刷新后查看最新状态");
+        }
+        material.setStatus(statusPatch.getStatus());
+
         MaterialReview review = new MaterialReview();
         review.setMaterialId(material.getId());
         review.setVersionNo(material.getCurrentVersion());
@@ -269,14 +360,13 @@ public class MaterialService {
         review.setIsSelfReview(selfReview ? 1 : 0);
         reviewMapper.insert(review);
 
-        material.setStatus(approved ? Material.STATUS_APPROVED : Material.STATUS_REJECTED);
-        materialMapper.updateById(material);
         notificationService.markHandled(operator.id(), Notification.TYPE_MATERIAL_SUBMITTED, material.getId());
 
         Activity activity = activityMapper.selectById(material.getActivityId());
         String activityTitle = activity == null ? "活动" : activity.getTitle();
         if (approved) {
-            knowledgeIndexer.indexMaterial(material);
+            AfterCommit.run("素材《" + material.getTitle() + "》写入向量库",
+                    () -> knowledgeIndexer.indexMaterial(material));
             notificationService.notify(material.getUploaderId(), Notification.TYPE_MATERIAL_APPROVED,
                     material.getId(), "MATERIAL",
                     "你在《" + activityTitle + "》提交的素材《" + material.getTitle() + "》已通过审批并入库",
@@ -294,6 +384,44 @@ public class MaterialService {
     public Vos.MaterialVO detail(Long id, AuthUser viewer) {
         Material material = require(id);
         assertReadable(material, viewer);
+        return toVos(List.of(material)).get(0);
+    }
+
+    /**
+     * 删除已入库素材：管理员与拥有者可用。软删除，行保留用于留痕，
+     * 列表里显示「已被删除」，同时把切片从向量库摘掉并通知上传者。
+     */
+    @Transactional
+    public Vos.MaterialVO delete(Long materialId, AuthUser operator) {
+        Material material = require(materialId);
+        permissionService.requireCanManage(operator, "删除素材");
+        if (Material.STATUS_DELETED.equals(material.getStatus())) {
+            throw new BusinessException("该素材已被删除");
+        }
+        if (!Material.STATUS_APPROVED.equals(material.getStatus())) {
+            throw new BusinessException("只有已入库的素材可以删除");
+        }
+
+        Material patch = new Material();
+        patch.setStatus(Material.STATUS_DELETED);
+        int changed = materialMapper.update(patch, new LambdaUpdateWrapper<Material>()
+                .eq(Material::getId, materialId)
+                .eq(Material::getStatus, Material.STATUS_APPROVED));
+        if (changed == 0) {
+            throw new BusinessException("该素材已被删除，请刷新后查看");
+        }
+        material.setStatus(Material.STATUS_DELETED);
+
+        AfterCommit.run("素材《" + material.getTitle() + "》从向量库移除",
+                () -> knowledgeIndexer.removeMaterial(materialId));
+
+        Activity activity = activityMapper.selectById(material.getActivityId());
+        String activityTitle = activity == null ? "活动" : activity.getTitle();
+        notificationService.notify(material.getUploaderId(), Notification.TYPE_MATERIAL_DELETED,
+                material.getId(), "MATERIAL",
+                "你在《" + activityTitle + "》提交的素材《" + material.getTitle() + "》已被 "
+                        + operator.realName() + " 删除",
+                "EDIT_MATERIAL");
         return toVos(List.of(material)).get(0);
     }
 
@@ -335,10 +463,19 @@ public class MaterialService {
             }
             wrapper.in(Material::getId, ids);
         }
-        // 普通学生浏览素材库时只能看到已审批入库的素材；查看"我的提交"时不受此限制
+        // 普通学生浏览素材库时只能看到已审批入库的素材；查看"我的提交"时不受此限制。
+        // 已被删除的素材只对上传者本人和管理员可见，列表里显示成「已被删除」留痕。
         boolean browsingOthers = query.uploaderId() == null || !query.uploaderId().equals(viewer.id());
         if (!viewer.canManage() && browsingOthers) {
-            wrapper.eq(Material::getStatus, Material.STATUS_APPROVED);
+            if (!StringUtils.hasText(query.status())) {
+                wrapper.and(w -> w.eq(Material::getStatus, Material.STATUS_APPROVED)
+                        .or(own -> own.eq(Material::getStatus, Material.STATUS_DELETED)
+                                .eq(Material::getUploaderId, viewer.id())));
+            } else if (Material.STATUS_DELETED.equalsIgnoreCase(query.status().trim())) {
+                wrapper.eq(Material::getUploaderId, viewer.id());
+            } else {
+                wrapper.eq(Material::getStatus, Material.STATUS_APPROVED);
+            }
         }
         return toVos(materialMapper.selectList(wrapper));
     }
@@ -477,7 +614,8 @@ public class MaterialService {
                     : MaterialTag.SOURCE_AI);
             tagMapper.insert(tag);
             if (Material.STATUS_APPROVED.equals(material.getStatus())) {
-                knowledgeIndexer.indexMaterial(material);
+                AfterCommit.run("素材《" + material.getTitle() + "》写入向量库",
+                        () -> knowledgeIndexer.indexMaterial(material));
             }
         }
         return tags(materialId);

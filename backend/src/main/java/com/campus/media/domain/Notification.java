@@ -16,6 +16,7 @@ public class Notification {
     public static final String TYPE_MATERIAL_SUBMITTED = "MATERIAL_SUBMITTED";
     public static final String TYPE_MATERIAL_APPROVED = "MATERIAL_APPROVED";
     public static final String TYPE_MATERIAL_REJECTED = "MATERIAL_REJECTED";
+    public static final String TYPE_MATERIAL_DELETED = "MATERIAL_DELETED";
     public static final String TYPE_ARTICLE_SUBMITTED = "ARTICLE_SUBMITTED";
     public static final String TYPE_ARTICLE_APPROVED = "ARTICLE_APPROVED";
     public static final String TYPE_ARTICLE_REJECTED = "ARTICLE_REJECTED";

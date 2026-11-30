@@ -163,15 +163,20 @@ public class AiRecognitionService {
         boolean visionUsed = false;
         int frameCount = 0;
         boolean frameFailed = false;
+        String visionError = null;
 
         if (image && visionKey) {
-            recognition = describeImage(material);
+            VisionLlmClient.Description described = describeImage(material);
+            recognition = described.text();
+            visionError = described.error();
             visionUsed = StringUtils.hasText(recognition);
         } else if (video && visionKey) {
             List<byte[]> frames = extractFrames(material);
             frameCount = frames.size();
             frameFailed = frames.isEmpty();
-            recognition = describeFrames(material, frames);
+            VisionLlmClient.Description described = describeFrames(material, frames);
+            recognition = described.text();
+            visionError = described.error();
             visionUsed = StringUtils.hasText(recognition);
         }
         if (visionUsed) {
@@ -191,8 +196,14 @@ public class AiRecognitionService {
                 recognition = (frameFailed
                         ? "视频抽帧失败（H.265/AV1 等编码或文件损坏），依据文件名与说明推断："
                         : "视频未做抽帧识别，依据文件名与说明推断：") + safe(material.getFileName());
+            } else if (visionKey) {
+                // 配了 Key 却拿不到结果，是调用失败（网络不可达 / Key 无权限 / 模型名下线），不是没配置
+                recognition = "视觉模型调用失败（" + (StringUtils.hasText(visionError) ? visionError : "未返回结果")
+                        + "），依据文件名与说明推断："
+                        + safe(material.getFileName());
             } else {
-                recognition = "未接入视觉模型，依据文件名与说明推断：" + safe(material.getFileName());
+                recognition = "未配置视觉模型（AI_VISION_API_KEY 为空），依据文件名与说明推断："
+                        + safe(material.getFileName());
             }
         }
 
@@ -223,12 +234,16 @@ public class AiRecognitionService {
                 note = "视频抽帧失败（H.265/AV1 等编码或文件损坏，JCodec 与 ffmpeg 都没取到画面），"
                         + "已回退到文件名与说明按本地规则推断，需人工确认后随素材进入审批";
             } else {
-                note = "视觉模型未返回可用的画面描述，已回退到文件名与说明按本地规则推断，需人工确认后随素材进入审批";
+                note = "视觉模型未返回可用的画面描述"
+                        + (StringUtils.hasText(visionError) ? "（" + visionError + "）" : "")
+                        + "，已回退到文件名与说明按本地规则推断，需人工确认后随素材进入审批";
             }
         } else if (image) {
             note = visionKey
-                    ? "视觉模型未返回有效结果，已回退到本地关键词规则，标签仅供参考，需人工确认后随素材进入审批"
-                    : "视觉模型不可用（未配置 AI_VISION_API_KEY 或调用失败），已使用本地关键词规则给出建议";
+                    ? "已配置视觉模型（" + visionLlmClient.model() + "）但本次调用失败："
+                            + (StringUtils.hasText(visionError) ? visionError : "未返回有效结果")
+                            + "；已回退到本地关键词规则，标签仅供参考，需人工确认后随素材进入审批"
+                    : "未配置视觉模型 AI_VISION_API_KEY，已使用本地关键词规则给出建议";
         } else {
             note = "已使用本地关键词规则给出建议，可在配置大模型 API Key 后重新识别";
         }
@@ -245,16 +260,21 @@ public class AiRecognitionService {
         }
     }
 
-    private String describeFrames(Material material, List<byte[]> frames) {
+    private VisionLlmClient.Description describeFrames(Material material, List<byte[]> frames) {
         if (frames.isEmpty()) {
-            return null;
+            return new VisionLlmClient.Description(null, null);
         }
         List<String> parts = new ArrayList<>();
+        String error = null;
         for (int i = 0; i < frames.size(); i++) {
             String prompt = "这是同一段校园活动视频按时间抽出的第 " + (i + 1) + " 帧画面。"
                     + "请用不超过 30 个字描述画面里有什么，只输出 JSON：{\"description\":\"...\"}。"
                     + "素材标题：" + material.getTitle() + "，学生填写说明：" + safe(material.getDescription());
-            String response = visionLlmClient.describeImage(frames.get(i), "image/jpeg", prompt);
+            VisionLlmClient.Description frame = visionLlmClient.describe(frames.get(i), "image/jpeg", prompt);
+            if (frame.error() != null) {
+                error = frame.error();
+            }
+            String response = frame.text();
             if (!StringUtils.hasText(response)) {
                 continue;
             }
@@ -268,29 +288,30 @@ public class AiRecognitionService {
             }
         }
         if (parts.isEmpty()) {
-            return null;
+            return new VisionLlmClient.Description(null, error);
         }
-        return "视频抽帧识别（" + frames.size() + " 帧）：" + String.join("；", parts);
+        return new VisionLlmClient.Description(
+                "视频抽帧识别（" + frames.size() + " 帧）：" + String.join("；", parts), null);
     }
 
-    private String describeImage(Material material) {
+    private VisionLlmClient.Description describeImage(Material material) {
         try (InputStream in = fileStorageService.open(material.getFilePath())) {
             byte[] bytes = in.readNBytes(8 * 1024 * 1024);
             String prompt = "请用不超过 40 个字描述这张校园活动素材图片的主要内容，"
                     + "只输出 JSON：{\"description\":\"...\",\"tags\":[\"标签1\",\"标签2\",\"标签3\"]}。"
                     + "素材标题：" + material.getTitle() + "，学生填写说明：" + safe(material.getDescription());
-            String response = visionLlmClient.describeImage(bytes, material.getMimeType(), prompt);
-            if (!StringUtils.hasText(response)) {
-                return null;
+            VisionLlmClient.Description result = visionLlmClient.describe(bytes, material.getMimeType(), prompt);
+            if (!StringUtils.hasText(result.text())) {
+                return new VisionLlmClient.Description(null, result.error());
             }
-            JsonNode node = parseJsonObject(response);
+            JsonNode node = parseJsonObject(result.text());
             if (node != null && node.hasNonNull("description")) {
-                return node.get("description").asText();
+                return new VisionLlmClient.Description(node.get("description").asText(), null);
             }
-            return trim(response, 200);
+            return new VisionLlmClient.Description(trim(result.text(), 200), null);
         } catch (Exception ex) {
             log.warn("图片识别失败：{}", ex.getMessage());
-            return null;
+            return new VisionLlmClient.Description(null, "读取图片失败：" + ex.getMessage());
         }
     }
 

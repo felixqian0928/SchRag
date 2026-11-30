@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS material (
     description     VARCHAR(2000),
     current_version INT          NOT NULL DEFAULT 1,
     status          VARCHAR(20)  NOT NULL DEFAULT 'DRAFT',
+    file_hash       VARCHAR(64),
     created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

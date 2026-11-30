@@ -18,6 +18,8 @@ public class Material {
     public static final String STATUS_APPROVED = "APPROVED";
     public static final String STATUS_REJECTED = "REJECTED";
     public static final String STATUS_ARCHIVED = "ARCHIVED";
+    /** 软删除：行保留用于留痕，列表里显示「已被删除」，向量库切片同步清掉 */
+    public static final String STATUS_DELETED = "DELETED";
 
     public static final String TYPE_IMAGE = "IMAGE";
     public static final String TYPE_VIDEO = "VIDEO";
@@ -49,6 +51,9 @@ public class Material {
     private Integer currentVersion;
 
     private String status;
+
+    /** 文件内容指纹（SHA-256），用于「同一个文件不可重复提交」校验 */
+    private String fileHash;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

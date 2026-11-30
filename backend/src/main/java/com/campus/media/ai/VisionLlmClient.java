@@ -35,9 +35,16 @@ public class VisionLlmClient {
         return available() ? properties.getAi().getVision().getModel() : "local-heuristic";
     }
 
-    public String describeImage(byte[] bytes, String mimeType, String prompt) {
-        if (!available() || bytes == null || bytes.length == 0) {
-            return null;
+    /** 识别结果：成功时 text 有值，失败时 error 是给用户看的原因 */
+    public record Description(String text, String error) {
+    }
+
+    public Description describe(byte[] bytes, String mimeType, String prompt) {
+        if (!available()) {
+            return new Description(null, "未配置视觉模型 API Key");
+        }
+        if (bytes == null || bytes.length == 0) {
+            return new Description(null, "文件内容为空，读不到画面");
         }
         AppProperties.Ai.Vision vision = properties.getAi().getVision();
         String dataUri = "data:" + (StringUtils.hasText(mimeType) ? mimeType : "image/jpeg")
@@ -53,6 +60,8 @@ public class VisionLlmClient {
         List<Map<String, Object>> messages = List.of(
                 Map.of("role", "system", "content", "你是校园媒体中心的素材标注助手，回答简洁、只用中文。"),
                 Map.of("role", "user", "content", List.of(textPart, imagePart)));
-        return gateway.chat(vision.getBaseUrl(), vision.getApiKey(), vision.getModel(), messages);
+        LlmHttpGateway.ChatResult result = gateway.chatForResult(
+                vision.getBaseUrl(), vision.getApiKey(), vision.getModel(), messages);
+        return new Description(result.content(), result.error());
     }
 }
