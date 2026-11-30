@@ -63,6 +63,7 @@ const TYPE_TEXT: Record<string, string> = {
   MATERIAL_SUBMITTED: '待审批素材',
   MATERIAL_APPROVED: '素材通过',
   MATERIAL_REJECTED: '素材驳回',
+  MATERIAL_DELETED: '素材已删除',
   ARTICLE_SUBMITTED: '待审核稿件',
   ARTICLE_APPROVED: '稿件通过',
   ARTICLE_REJECTED: '稿件驳回',

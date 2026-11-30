@@ -12,7 +12,8 @@
       <el-table v-loading="loading" :data="materials" empty-text="你还没有提交过素材">
         <el-table-column prop="title" label="素材" min-width="180">
           <template #default="{ row }">
-            <el-link type="primary" @click="openPreview(row)">{{ row.title }}</el-link>
+            <span v-if="row.status === 'DELETED'" class="deleted-title" :title="'已被删除：' + row.title">{{ row.title }}</span>
+            <el-link v-else type="primary" @click="openPreview(row)">{{ row.title }}</el-link>
           </template>
         </el-table-column>
         <el-table-column prop="activityTitle" label="活动" min-width="150" />
@@ -285,3 +286,12 @@ async function runAi() {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.deleted-title {
+  color: #a8abb2;
+  text-decoration: line-through;
+  cursor: not-allowed;
+  user-select: none;
+}
+</style>

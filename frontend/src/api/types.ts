@@ -1,5 +1,5 @@
 export type Role = 'OWNER' | 'TEACHER' | 'STUDENT'
-export type MaterialStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'ARCHIVED'
+export type MaterialStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'ARCHIVED' | 'DELETED'
 export type ArticleStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED'
 export type WorkStatus = 'WORKING' | 'OFF'
 export type JoinStatus = 'PENDING' | 'APPLIED' | 'ACTIVE' | 'REJECTED'

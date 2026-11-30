@@ -80,6 +80,8 @@
           <div class="flex-gap" style="margin-top: 10px">
             <el-button size="small" @click="openPreview(item)">预览</el-button>
             <el-button size="small" text tag="a" :href="downloadUrl(item.id)" target="_blank">下载</el-button>
+            <el-button v-if="store.canManage" size="small" type="danger" plain
+              @click="deleteMaterial(item)">删除</el-button>
           </div>
         </div>
       </div>
@@ -92,10 +94,14 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { aiApi, activityApi, materialApi } from '../api'
 import { downloadUrl, fileUrl, thumbnailUrl } from '../api/http'
 import type { ActivityVO, AiSearchHit, MaterialVO } from '../api/types'
 import FilePreview from '../components/FilePreview.vue'
+import { useUserStore } from '../store/user'
+
+const store = useUserStore()
 
 const activities = ref<ActivityVO[]>([])
 const materials = ref<MaterialVO[]>([])
@@ -122,6 +128,19 @@ const previewMaterial = ref<MaterialVO | null>(null)
 
 async function loadActivities() {
   activities.value = await activityApi.list()
+}
+
+async function deleteMaterial(material: MaterialVO) {
+  try {
+    await ElMessageBox.confirm(
+      `删除后该素材会从素材库和 AI 检索里移除，活动页保留「已被删除」记录，上传人也会收到通知。确认删除《${material.title}》？`,
+      '删除素材', { type: 'warning', confirmButtonText: '确认删除', confirmButtonClass: 'el-button--danger' })
+    await materialApi.remove(material.id)
+    ElMessage.success('素材已删除')
+    await loadMaterials()
+  } catch {
+    // 取消
+  }
 }
 
 async function loadMaterials() {

@@ -3,7 +3,8 @@ export const materialStatusText: Record<string, string> = {
   PENDING: '待审批',
   APPROVED: '已通过',
   REJECTED: '已驳回',
-  ARCHIVED: '已归档'
+  ARCHIVED: '已归档',
+  DELETED: '已被删除'
 }
 
 export const materialStatusType: Record<string, string> = {
@@ -11,7 +12,8 @@ export const materialStatusType: Record<string, string> = {
   PENDING: 'warning',
   APPROVED: 'success',
   REJECTED: 'danger',
-  ARCHIVED: 'info'
+  ARCHIVED: 'info',
+  DELETED: 'info'
 }
 
 export const articleStatusText: Record<string, string> = {

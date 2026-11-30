@@ -39,7 +39,7 @@
             <el-table-column label="操作" width="200" fixed="right">
               <template #default="{ row }">
                 <el-button text type="primary" size="small" @click="openMaterial(row)">详情/审批</el-button>
-                <el-button text size="small" @click="quickApprove(row)">快速通过</el-button>
+                <el-button text size="small" :disabled="reviewing" @click="quickApprove(row)">快速通过</el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -254,7 +254,7 @@ async function openHistory(row: MaterialVO) {
 }
 
 async function doReview(result: 'APPROVED' | 'REJECTED') {
-  if (!currentMaterial.value) return
+  if (!currentMaterial.value || reviewing.value) return
   if (result === 'REJECTED' && !reason.value.trim()) {
     ElMessage.warning('驳回必须填写理由')
     return
@@ -271,10 +271,12 @@ async function doReview(result: 'APPROVED' | 'REJECTED') {
 }
 
 async function quickApprove(row: MaterialVO) {
+  if (reviewing.value) return
   if (row.uploaderRole === 'OWNER' && !store.isOwner) {
     ElMessage.warning('管理员不能审批拥有者提交的素材')
     return
   }
+  reviewing.value = true
   try {
     await ElMessageBox.confirm(`确认通过素材《${row.title}》并入库？`, '快速通过', { type: 'warning' })
     await materialApi.review(row.id, 'APPROVED')
@@ -282,11 +284,13 @@ async function quickApprove(row: MaterialVO) {
     await loadAll()
   } catch {
     // 取消
+  } finally {
+    reviewing.value = false
   }
 }
 
 async function doReviewArticle(result: 'APPROVED' | 'REJECTED') {
-  if (!currentArticle.value) return
+  if (!currentArticle.value || reviewing.value) return
   if (result === 'REJECTED' && !reason.value.trim()) {
     ElMessage.warning('驳回必须填写理由')
     return

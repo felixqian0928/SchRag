@@ -229,6 +229,20 @@ function onCommand(command: string) {
 
 .menu-badge {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  height: 1em;
+}
+
+/* is-dot 默认是绝对定位到右上角，父级没有内容高度时会歪到文字下方；
+   改成流式元素，交给 flex 垂直居中 */
+.menu-badge :deep(.el-badge__content.is-dot) {
+  position: static;
+  transform: none;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: none;
 }
 
 .header {

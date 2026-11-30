@@ -32,7 +32,7 @@
     <div class="card-block">
       <div class="flex-between" style="margin-bottom: 12px">
         <b>工作节点派工</b>
-        <el-button v-if="store.canManage && activity.status !== 'ARCHIVED'" type="primary" size="small" @click="openNodeDialog">
+        <el-button v-if="store.canManage && activity.status !== 'ARCHIVED'" type="primary" size="small" @click="openNodeDialog()">
           新增节点
         </el-button>
       </div>
@@ -94,7 +94,8 @@
       <el-table :data="materials" size="small" empty-text="暂无已入库素材">
         <el-table-column prop="title" label="素材" min-width="180">
           <template #default="{ row }">
-            <el-link type="primary" @click="openPreview(row)">{{ row.title }}</el-link>
+            <span v-if="row.status === 'DELETED'" class="deleted-title" :title="'已被删除：' + row.title">{{ row.title }}</span>
+            <el-link v-else type="primary" @click="openPreview(row)">{{ row.title }}</el-link>
           </template>
         </el-table-column>
         <el-table-column prop="nodeName" label="节点" width="140" />
@@ -111,6 +112,12 @@
           </template>
         </el-table-column>
         <el-table-column prop="createdAt" label="提交时间" width="170" />
+        <el-table-column v-if="store.canManage" label="操作" width="90">
+          <template #default="{ row }">
+            <el-button v-if="row.status === 'APPROVED'" text type="danger" size="small"
+              @click="deleteMaterial(row)">删除</el-button>
+          </template>
+        </el-table-column>
       </el-table>
     </div>
 
@@ -142,8 +149,8 @@
         <el-form-item label="节点名称" required>
           <el-input v-model="nodeForm.name" placeholder="例如：现场实拍" />
         </el-form-item>
-        <el-form-item label="节点类型">
-          <el-select v-model="nodeForm.type" style="width: 100%">
+        <el-form-item label="节点类型" required>
+          <el-select v-model="nodeForm.type" placeholder="请选择节点类型" style="width: 100%">
             <el-option v-for="(label, value) in nodeTypeText" :key="value" :label="label" :value="value" />
           </el-select>
         </el-form-item>
@@ -273,7 +280,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { activityApi, nodeApi, profileApi } from '../api'
+import { activityApi, materialApi, nodeApi, profileApi } from '../api'
 import { avatarUrl } from '../api/http'
 import type {
   ActivityVO, ArticleVO, AssignmentPlanVO, CandidateVO, MaterialVO, MemberProfileVO, NodeVO
@@ -301,7 +308,7 @@ const nodeSaving = ref(false)
 const editingNodeId = ref<number | null>(null)
 const nodeForm = reactive({
   name: '',
-  type: 'ON_SITE',
+  type: '',
   assigneeId: undefined as number | undefined,
   range: [] as string[],
   remark: ''
@@ -343,15 +350,29 @@ async function load() {
   const [detail, nodeList, materialList, articleList] = await Promise.all([
     activityApi.detail(id),
     activityApi.nodes(id),
-    activityApi.materials(id, { status: 'APPROVED' }),
+    activityApi.materials(id),
     activityApi.articles(id)
   ])
   activity.value = detail
   nodes.value = nodeList
-  materials.value = materialList
+  // 已入库列表带上「已被删除」的留痕行，其余状态不展示
+  materials.value = materialList.filter((item) => item.status === 'APPROVED' || item.status === 'DELETED')
   articles.value = articleList
   if (activeNode.value) {
     activeNode.value = nodeList.find((node) => node.id === activeNode.value?.id) || activeNode.value
+  }
+}
+
+async function deleteMaterial(material: MaterialVO) {
+  try {
+    await ElMessageBox.confirm(
+      `删除后该素材会从正式素材库和 AI 检索里移除，活动页保留「已被删除」记录，上传人也会收到通知。确认删除《${material.title}》？`,
+      '删除素材', { type: 'warning', confirmButtonText: '确认删除', confirmButtonClass: 'el-button--danger' })
+    await materialApi.remove(material.id)
+    ElMessage.success('素材已删除')
+    await load()
+  } catch {
+    // 取消
   }
 }
 
@@ -363,7 +384,7 @@ async function loadMembers() {
 function openNodeDialog(node?: NodeVO) {
   editingNodeId.value = node ? node.id : null
   nodeForm.name = node?.name || ''
-  nodeForm.type = node?.type || 'ON_SITE'
+  nodeForm.type = node?.type || ''
   nodeForm.assigneeId = node?.assigneeId
   nodeForm.range = node?.startTime && node?.endTime ? [node.startTime, node.endTime] : []
   nodeForm.remark = node?.remark || ''
@@ -373,6 +394,10 @@ function openNodeDialog(node?: NodeVO) {
 async function saveNode() {
   if (!nodeForm.name.trim()) {
     ElMessage.warning('请填写节点名称')
+    return
+  }
+  if (!nodeForm.type) {
+    ElMessage.warning('请选择节点类型')
     return
   }
   if (!nodeForm.assigneeId) {
@@ -522,6 +547,13 @@ onMounted(async () => {
 .team-avatar {
   cursor: default;
   border: 1px solid #ebeef5;
+}
+
+.deleted-title {
+  color: #a8abb2;
+  text-decoration: line-through;
+  cursor: not-allowed;
+  user-select: none;
 }
 
 .plan-head {

@@ -99,7 +99,8 @@ export const materialApi = {
   addTag: (id: number, tagName: string) => api.post<MaterialVO[]>(`/materials/${id}/tags`,
     { tagName, source: 'MANUAL' }),
   removeTag: (id: number, tagName: string) =>
-    api.del<MaterialVO[]>(`/materials/${id}/tags/${encodeURIComponent(tagName)}`)
+    api.del<MaterialVO[]>(`/materials/${id}/tags/${encodeURIComponent(tagName)}`),
+  remove: (id: number) => api.del<MaterialVO>(`/materials/${id}`)
 }
 
 export const articleApi = {
