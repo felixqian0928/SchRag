@@ -59,7 +59,7 @@
       <el-form label-width="90px">
         <el-form-item label="所属活动" required>
           <el-select v-model="form.activityId" filterable style="width: 100%" placeholder="选择活动">
-            <el-option v-for="item in activities" :key="item.id" :label="item.title" :value="item.id" />
+            <el-option v-for="item in creatableActivities" :key="item.id" :label="item.title" :value="item.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="稿件标题" required>
@@ -75,11 +75,11 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { activityApi, articleApi } from '../api'
-import type { ActivityVO, ArticleVO } from '../api/types'
+import { activityApi, articleApi, nodeApi } from '../api'
+import type { ActivityVO, ArticleVO, NodeVO } from '../api/types'
 import { articleStatusText, articleStatusType } from '../utils/labels'
 import { useUserStore } from '../store/user'
 
@@ -100,6 +100,20 @@ const dialogVisible = ref(false)
 const creating = ref(false)
 const form = reactive({ activityId: undefined as number | undefined, title: '' })
 
+/** 我是一个被指派到的节点对应的活动集合（主负责人 + 工作队伍都算） */
+const myNodes = ref<NodeVO[]>([])
+const myActivityIds = computed(() => new Set(myNodes.value.map((node) => node.activityId)))
+
+/**
+ * 新建稿件时可选的活动：老师/管理员不限；学生只能选自己参与过工作节点的活动，
+ * 与后端「只有老师或该活动的节点负责人可以撰写宣传稿」的规则保持一致。
+ */
+const creatableActivities = computed(() =>
+  store.canManage
+    ? activities.value
+    : activities.value.filter((activity) => myActivityIds.value.has(activity.id))
+)
+
 async function load() {
   loading.value = true
   try {
@@ -114,7 +128,12 @@ async function load() {
 }
 
 function openCreate() {
-  form.activityId = activityId.value
+  if (!creatableActivities.value.length) {
+    ElMessage.warning('你还没有被指派到任何活动的工作节点，暂时无法新建稿件，请联系老师派工')
+    return
+  }
+  const preferred = activityId.value
+  form.activityId = creatableActivities.value.some((item) => item.id === preferred) ? preferred : undefined
   form.title = ''
   dialogVisible.value = true
 }
@@ -139,7 +158,12 @@ async function create() {
 }
 
 onMounted(async () => {
-  activities.value = await activityApi.list()
+  const [activityList, nodes] = await Promise.all([
+    activityApi.list(),
+    store.canManage ? Promise.resolve([] as NodeVO[]) : nodeApi.mine().catch(() => [] as NodeVO[])
+  ])
+  activities.value = activityList
+  myNodes.value = nodes
   await load()
 })
 </script>
