@@ -11,6 +11,59 @@
 
 ---
 
+## 界面预览
+
+截图取自本地 Docker Compose 完整形态（MySQL 8.0 + Redis 7 + RAG 服务 + Spring Boot + Nginx），
+数据为 `scripts/seed_demo_data.py` 灌入的演示活动。演示账号 `owner` / `admin` / `student`，密码均为 `123456`。
+
+**登录页**：左侧介绍产品能力（活动建项、多模态素材识别、稿件协同），右侧放登录 / 注册表单；窄屏自动收成单栏。
+
+![登录页](docs/screenshots/01-login.jpg)
+
+**工作台**：待审批数、未读通知、进行中活动与「我负责的工作节点」聚合在一屏，所有数字都来自真实业务表。
+
+![工作台](docs/screenshots/02-dashboard.jpg)
+
+**活动管理**：一行看清一个活动的节点 / 素材 / 稿件数量与待审批数，活动可归档。
+
+![活动管理](docs/screenshots/03-activities.jpg)
+
+**活动详情**：工作节点派工（现场实拍、宣传稿撰写…）、已入库素材及其 AI 标签；未审批的素材不会出现在这里。
+
+![活动详情](docs/screenshots/04-activity-detail.jpg)
+
+**正式素材库**：只有审批通过的素材才能入库，支持结构化筛选 + 图片/视频/文档预览。
+
+![正式素材库](docs/screenshots/05-material-library.jpg)
+
+**AI 语义检索**：直接用一句自然语言描述需求，RAG 服务在「已入库素材 + 已通过稿件 + 活动信息」里检索并给出相似度，
+每条结果都带来源与 AI 生成的内容说明。
+
+![AI 语义检索](docs/screenshots/06-semantic-search.jpg)
+
+**审批中心**：素材待审批与稿件待审核分开；通过即入库并写入向量库，驳回必须填理由。
+
+![审批中心](docs/screenshots/07-review-center.jpg)
+
+**宣传稿**：稿件与素材共用同一套审批状态机（草稿 / 待审核 / 已通过 / 已驳回），驳回理由直接显示在列表里。
+
+![宣传稿列表](docs/screenshots/08-articles.jpg)
+
+**稿件编辑**：右侧「问问 AI」可基于已入库素材生成初稿或润色，可引用的素材会连标签一起列出，左侧是正文与字数，
+下方是版本记录——AI 只产出建议，提交审核仍需人工点击。
+
+![稿件编辑](docs/screenshots/09-article-editor.jpg)
+
+**组织与成员**：邀请码加入组织；身份（学生 / 老师）与管理权限是两个字段，标签由档案自动提炼，供指派时参考。
+
+![组织与成员](docs/screenshots/10-members.jpg)
+
+**学生视角「我的提交」**：学生只看得到自己的草稿、待审批与被驳回素材，驳回理由可见，可修改后重新提交。
+
+![我的提交](docs/screenshots/11-my-submissions.jpg)
+
+---
+
 ## 一、技术栈
 
 | 层 | 选型 |
