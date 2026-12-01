@@ -15,7 +15,7 @@
       </div>
     </div>
 
-    <div class="card-block">
+    <div v-reveal class="card-block">
       <div v-if="profile" class="profile-head">
         <el-upload class="avatar-upload" :auto-upload="false" :show-file-list="false" accept="image/*"
           :on-change="onAvatarChange">
@@ -114,15 +114,17 @@ onMounted(load)
   display: flex;
   align-items: center;
   gap: 16px;
-  padding-bottom: 18px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid #ebeef5;
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line-2);
 }
 
 .profile-name {
-  font-size: 17px;
-  font-weight: 600;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink-900);
 }
 
 .profile-tags {
@@ -145,6 +147,12 @@ onMounted(load)
   border-radius: 50%;
   overflow: hidden;
   cursor: pointer;
+  box-shadow: 0 0 0 1px var(--line-1), 0 6px 16px -10px rgba(22, 32, 47, 0.5);
+  transition: box-shadow 0.18s ease;
+}
+
+.avatar-box:hover {
+  box-shadow: 0 0 0 3px var(--brand-100), 0 8px 20px -10px rgba(61, 107, 255, 0.6);
 }
 
 .avatar-mask {
@@ -166,8 +174,8 @@ onMounted(load)
 }
 
 .avatar-hint {
-  margin-top: 4px;
+  margin-top: 5px;
   font-size: 12px;
-  color: #909399;
+  color: var(--ink-400);
 }
 </style>

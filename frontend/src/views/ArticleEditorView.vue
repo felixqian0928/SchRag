@@ -43,26 +43,33 @@
           <div class="editor-side">
             <div class="card-block">
               <div class="flex-between" style="margin-bottom: 10px">
-                <b>问问AI</b>
-                <el-tag size="small" type="success">建议</el-tag>
+                <div class="section-title">问问AI</div>
+                <el-tag size="small" type="success">🤖 AI 建议</el-tag>
               </div>
               <el-input v-model="keywords" placeholder="写作要点：舞台亮点、颁奖、观众反应" />
               <el-select v-model="tone" clearable style="width: 100%; margin-top: 8px"
                 placeholder="写作风格，如：新闻通稿风格">
                 <el-option v-for="item in toneOptions" :key="item" :label="item" :value="item" />
               </el-select>
-              <div class="flex-gap" style="margin-top: 10px">
-                <el-button type="success" :loading="drafting" :disabled="!editable" @click="generateDraft">
-                  生成初稿
-                </el-button>
-                <el-button :loading="polishing" :disabled="!editable || !content" @click="polish">润色</el-button>
+              <div class="flex-gap ai-actions" style="margin-top: 10px">
+                <span class="ai-btn">
+                  <el-button type="success" :loading="drafting" :disabled="!editable" @click="generateDraft">
+                    生成初稿
+                  </el-button>
+                  <i class="ai-flag">AI</i>
+                </span>
+                <span class="ai-btn">
+                  <el-button class="btn-polish" :loading="polishing" :disabled="!editable || !content"
+                    @click="polish">润色</el-button>
+                  <i class="ai-flag">AI</i>
+                </span>
               </div>
               <div v-if="aiNotice" class="muted" style="margin-top: 10px; line-height: 1.7">{{ aiNotice }}</div>
             </div>
 
             <div class="card-block ref-block">
               <div class="flex-between" style="margin-bottom: 10px">
-                <b>可引用的已入库素材</b>
+                <div class="section-title">可引用的已入库素材</div>
                 <span class="muted">{{ references.length }} 份</span>
               </div>
               <div class="ref-list">
@@ -83,7 +90,7 @@
 
             <div class="card-block versions-block">
               <div class="flex-between" style="margin-bottom: 10px">
-                <b>版本记录</b>
+                <div class="section-title">版本记录</div>
                 <el-button text size="small" @click="loadVersions">刷新</el-button>
               </div>
               <div class="version-list">
@@ -370,6 +377,9 @@ onMounted(load)
   flex-direction: column;
   margin-bottom: 0;
   box-sizing: border-box;
+  /* 正文是长时间阅读的“稿纸”，不跟随页面背景做通透处理 */
+  background: #fff;
+  backdrop-filter: none;
 }
 
 .editor-textarea {
@@ -431,26 +441,45 @@ onMounted(load)
 }
 
 .ref-item {
-  padding: 6px 0;
-  border-bottom: 1px dashed #ebeef5;
-  font-size: 12px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--line-2);
+  font-size: 12.5px;
 }
 
+.ref-item:last-child {
+  padding-bottom: 2px;
+  border-bottom: none;
+}
+
+.version-list {
+  margin: 0 -4px;
+}
 
 .version-item {
   cursor: pointer;
-  border-radius: 6px;
-  padding-left: 6px;
-  padding-right: 6px;
-  transition: background 0.15s;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.version-item + .version-item {
+  margin-top: 4px;
 }
 
 .version-item:hover {
-  background: #f5f7fa;
+  background: var(--surface-sunken);
+  border-color: var(--line-1);
 }
 
 .version-item.current {
-  background: #f0f9eb;
+  background: var(--brand-50);
+  border-color: var(--brand-100);
+}
+
+.version-item .muted {
+  font-size: 11.5px;
+  line-height: 1.6;
 }
 
 .version-right {

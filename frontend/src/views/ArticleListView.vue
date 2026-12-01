@@ -8,7 +8,7 @@
       <el-button type="primary" @click="openCreate">新建稿件</el-button>
     </div>
 
-    <div class="card-block">
+    <div v-reveal class="card-block">
       <div class="filter-bar">
         <el-select v-model="activityId" placeholder="按活动筛选" clearable style="width: 200px" @change="load">
           <el-option v-for="item in activities" :key="item.id" :label="item.title" :value="item.id" />

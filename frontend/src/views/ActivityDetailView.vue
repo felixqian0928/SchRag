@@ -19,24 +19,37 @@
       </div>
     </div>
 
-    <div class="card-block">
-      <el-descriptions :column="2" border size="small">
-        <el-descriptions-item label="活动简介" :span="2">{{ activity.description || '（无）' }}</el-descriptions-item>
-        <el-descriptions-item label="工作节点">{{ activity.nodeCount }} 个</el-descriptions-item>
-        <el-descriptions-item label="已入库素材">{{ activity.materialCount }} 份</el-descriptions-item>
-        <el-descriptions-item label="宣传稿">{{ activity.articleCount }} 篇</el-descriptions-item>
-        <el-descriptions-item label="待审批">{{ activity.pendingCount }} 项</el-descriptions-item>
-      </el-descriptions>
+    <div v-reveal class="card-block overview-card">
+      <p class="overview-desc">{{ activity.description || '暂无活动简介。可以在编辑活动时补充活动背景、环节与宣传要求。' }}</p>
+      <div class="overview-grid">
+        <div class="overview-item">
+          <span>工作节点</span>
+          <b>{{ activity.nodeCount }} <i>个</i></b>
+        </div>
+        <div class="overview-item">
+          <span>已入库素材</span>
+          <b>{{ activity.materialCount }} <i>份</i></b>
+        </div>
+        <div class="overview-item">
+          <span>宣传稿</span>
+          <b>{{ activity.articleCount }} <i>篇</i></b>
+        </div>
+        <div class="overview-item" :class="{ 'has-todo': activity.pendingCount > 0 }">
+          <span>待审批</span>
+          <b>{{ activity.pendingCount }} <i>项</i></b>
+        </div>
+      </div>
     </div>
 
-    <div class="card-block">
-      <div class="flex-between" style="margin-bottom: 12px">
-        <b>工作节点派工</b>
+    <div v-reveal="40" class="card-block">
+      <div class="section-head">
+        <div class="section-title">工作节点派工</div>
         <el-button v-if="store.canManage && activity.status !== 'ARCHIVED'" type="primary" size="small" @click="openNodeDialog()">
           新增节点
         </el-button>
       </div>
-      <el-table :data="nodes" size="small" empty-text="还没有工作节点，先创建节点并指派学生">
+      <el-table :data="nodes" empty-text="还没有工作节点，先创建节点并指派学生">
+
         <el-table-column prop="name" label="节点名称" min-width="140" />
         <el-table-column label="类型" width="110">
           <template #default="{ row }">{{ nodeTypeText[row.type] || row.type }}</template>
@@ -68,8 +81,10 @@
           </template>
         </el-table-column>
         <el-table-column prop="materialCount" label="已提素材" width="90" />
-        <el-table-column label="操作" width="260">
+        <el-table-column label="操作" width="300" align="right">
           <template #default="{ row }">
+            <div class="ops-cell">
+
             <el-button v-if="store.canManage && activity && activity.status !== 'ARCHIVED'" text type="success"
               size="small" @click="openPlan(row)">选择工作者</el-button>
             <el-button v-if="store.canManage && activity && activity.status !== 'ARCHIVED'" text type="primary"
@@ -81,17 +96,18 @@
             </el-tooltip>
             <el-button v-else-if="store.canManage" text type="danger" size="small"
               @click="removeNode(row)">删除</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
     </div>
 
-    <div class="card-block">
-      <div class="flex-between" style="margin-bottom: 12px">
-        <b>已入库素材（审批通过）</b>
-        <span class="muted">未审批的素材在"我的提交"和"审批中心"里</span>
+    <div v-reveal="60" class="card-block">
+      <div class="section-head">
+        <div class="section-title">已入库素材</div>
+        <span class="muted">未审批的素材在「我的提交」和「审批中心」里</span>
       </div>
-      <el-table :data="materials" size="small" empty-text="暂无已入库素材">
+      <el-table :data="materials" empty-text="暂无已入库素材">
         <el-table-column prop="title" label="素材" min-width="180">
           <template #default="{ row }">
             <span v-if="row.status === 'DELETED'" class="deleted-title" :title="'已被删除：' + row.title">{{ row.title }}</span>
@@ -121,12 +137,12 @@
       </el-table>
     </div>
 
-    <div class="card-block">
-      <div class="flex-between" style="margin-bottom: 12px">
-        <b>宣传稿</b>
+    <div v-reveal="80" class="card-block">
+      <div class="section-head">
+        <div class="section-title">宣传稿</div>
         <el-link type="primary" @click="router.push(`/articles?activityId=${activity.id}`)">查看全部</el-link>
       </div>
-      <el-table :data="articles" size="small" empty-text="暂无宣传稿">
+      <el-table :data="articles" empty-text="暂无宣传稿">
         <el-table-column prop="title" label="标题" min-width="200" />
         <el-table-column prop="authorName" label="撰写人" width="130" />
         <el-table-column label="状态" width="110">
@@ -537,6 +553,68 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.overview-card {
+  padding-bottom: 16px;
+}
+
+.overview-desc {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.85;
+  color: var(--ink-700);
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line-1);
+}
+
+.overview-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.overview-item span {
+  font-size: 12.5px;
+  color: var(--ink-500);
+}
+
+.overview-item b {
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-900);
+}
+
+.overview-item b i {
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--ink-400);
+}
+
+.overview-item.has-todo b {
+  color: var(--warn);
+}
+
+.ops-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px 6px;
+}
+
+.ops-cell :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
 .team-list {
   display: flex;
   align-items: center;

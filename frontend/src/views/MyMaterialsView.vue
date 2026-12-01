@@ -8,7 +8,7 @@
       <el-button @click="load">刷新</el-button>
     </div>
 
-    <div class="card-block">
+    <div v-reveal class="card-block">
       <el-table v-loading="loading" :data="materials" empty-text="你还没有提交过素材">
         <el-table-column prop="title" label="素材" min-width="180">
           <template #default="{ row }">
@@ -81,7 +81,7 @@
 
     <el-dialog v-model="historyVisible" title="版本链与审批记录" width="720px">
       <div v-if="current">
-        <div class="flex-between" style="margin-bottom: 8px"><b>版本链</b><span class="muted">{{ current.title }}</span></div>
+        <div class="flex-between" style="margin-bottom: 8px"><div class="section-title">版本链</div><span class="muted">{{ current.title }}</span></div>
         <el-table :data="versions" size="small">
           <el-table-column prop="versionNo" label="版本" width="80" />
           <el-table-column prop="fileName" label="文件" min-width="160" />
@@ -95,7 +95,7 @@
           </el-table-column>
         </el-table>
 
-        <div class="flex-between" style="margin: 18px 0 8px"><b>审批记录</b></div>
+        <div class="section-head" style="margin: 18px 0 10px"><div class="section-title">审批记录</div></div>
         <el-table :data="reviews" size="small" empty-text="暂无审批记录">
           <el-table-column prop="versionNo" label="版本" width="70" />
           <el-table-column prop="submitterName" label="提交人" width="110" />

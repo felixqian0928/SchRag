@@ -12,7 +12,7 @@
       <el-button @click="load">刷新</el-button>
     </div>
 
-    <div class="card-block">
+    <div v-reveal class="card-block">
       <el-table v-loading="loading" :data="nodes" :empty-text="store.isOwner ? '暂无工作节点' : '暂无指派给你的节点'">
         <el-table-column prop="activityTitle" label="所属活动" min-width="180" />
         <el-table-column prop="name" label="节点" min-width="150" />

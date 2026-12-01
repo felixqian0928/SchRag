@@ -8,7 +8,7 @@
       <el-button @click="loadMaterials">刷新</el-button>
     </div>
 
-    <div class="card-block">
+    <div v-reveal class="card-block">
       <div class="filter-bar">
         <el-select v-model="filters.activityId" placeholder="按活动筛选" clearable style="width: 200px">
           <el-option v-for="item in activities" :key="item.id" :label="item.title" :value="item.id" />
@@ -56,7 +56,8 @@
     </div>
 
     <div v-loading="loading" class="material-grid">
-      <div v-for="item in materials" :key="item.id" class="material-card">
+      <div v-for="(item, index) in materials" :key="item.id" v-reveal="Math.min(index, 7) * 55"
+        class="material-card">
         <div class="material-thumb" @click="openPreview(item)">
           <img v-if="item.fileType === 'IMAGE'" :src="fileUrl(item.id)" :alt="item.title" />
           <img v-else-if="item.fileType === 'VIDEO' && !thumbFailed.includes(item.id)"

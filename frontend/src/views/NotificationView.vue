@@ -14,8 +14,8 @@
 
     <div class="card-block">
       <div v-if="notifications.length === 0" class="muted" style="text-align: center; padding: 30px 0">暂无通知</div>
-      <div v-for="item in notifications" :key="item.id" class="notice-item" :class="{ unread: !item.isRead }"
-        @click="open(item)">
+      <div v-for="(item, index) in notifications" :key="item.id" v-reveal="Math.min(index, 9) * 45"
+        class="notice-item" :class="{ unread: !item.isRead }" @click="open(item)">
         <div class="flex-between">
           <div>
             <el-tag size="small" :type="tagType(item.type)">{{ typeText(item.type) }}</el-tag>

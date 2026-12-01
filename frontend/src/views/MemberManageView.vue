@@ -33,7 +33,7 @@
 
         <div class="card-block">
           <div class="flex-between" style="margin-bottom: 12px">
-            <b>待审批加入申请</b>
+            <div class="section-title">待审批加入申请</div>
             <span class="muted">同意后对方会收到通知，并在下次进入系统时被要求完善档案</span>
           </div>
           <el-table :data="applications" size="small" empty-text="暂无待审批申请">
@@ -74,7 +74,7 @@
 
         <div class="card-block">
           <div class="flex-between" style="margin-bottom: 12px">
-            <b>组织成员</b>
+            <div class="section-title">组织成员</div>
             <el-input v-model="keyword" placeholder="姓名/账号/学号" clearable style="width: 220px"
               @keyup.enter="loadMembers" @clear="loadMembers" />
           </div>

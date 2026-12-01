@@ -8,7 +8,7 @@
       <el-button v-if="store.canManage" type="primary" @click="openCreate">新建活动</el-button>
     </div>
 
-    <div class="card-block">
+    <div v-reveal class="card-block">
       <div class="filter-bar">
         <el-input v-model="keyword" placeholder="按活动名称搜索" clearable style="width: 240px" @keyup.enter="load" />
         <el-select v-model="status" style="width: 150px" @change="load">
@@ -27,7 +27,7 @@
         </el-table-column>
         <el-table-column prop="startTime" label="活动时间" width="170" />
         <el-table-column prop="location" label="地点" width="150" />
-        <el-table-column prop="creatorName" label="创建人" width="130" />
+        <el-table-column prop="creatorName" label="创建人" width="160" />
         <el-table-column label="节点/素材/稿件" width="150">
           <template #default="{ row }">{{ row.nodeCount }} / {{ row.materialCount }} / {{ row.articleCount }}</template>
         </el-table-column>
