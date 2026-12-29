@@ -40,7 +40,7 @@ docker compose logs -f backend   # 排查后端问题
 ## 本机 JDK
 
 系统 `JAVA_HOME` 指向 JDK 8，项目需要 17。宿主机上直接编译/运行后端时用
-`C:\Users\Lenovo\.jdks\ms-17.0.16`（Docker 构建在镜像内自带 JDK 17，不受影响）。
+`%USERPROFILE%\.jdks\ms-17.0.16`（Docker 构建在镜像内自带 JDK 17，不受影响）。
 
 ## 改后端代码后怎么重建（Docker Hub 不可用时的退路）
 
@@ -54,8 +54,8 @@ docker compose logs -f backend   # 排查后端问题
 #    源码有编译错误时留下的是 ECJ 桩类（class 里含 "Unresolved compilation problems"），
 #    不 clean 会被打进 jar，容器启动报 NoClassDefFoundError: XXX
 cd backend
-JAVA_HOME="C:/Users/Lenovo/.jdks/ms-17.0.16" \
-  /e/apache-maven-3.6.3/apache-maven-3.6.3/bin/mvn -B -DskipTests clean package
+JAVA_HOME="$USERPROFILE/.jdks/ms-17.0.16" \
+  mvn -B -DskipTests clean package   # 本机 Maven 3.6.3 装在 E:\apache-maven-3.6.3
 
 # 2) 用运行态基础镜像（本地已有 eclipse-temurin:17-jre）打运行镜像
 #    backend/.dockerignore 排除了 target，所以构建上下文取 backend/target，jar 用 COPY 相对路径
@@ -78,7 +78,7 @@ cd ../.. && docker compose up -d --force-recreate --no-deps backend
 ## 跑端到端冒烟测试
 
 ```bash
-# 本机若开了 Windows 系统代理（以前是 192.168.2.72:7897，现已关闭）Python urllib 会把
+# 本机若开了 Windows 系统代理（以前指向局域网内某台代理，现已关闭）Python urllib 会把
 # localhost 请求也发给代理，结果返回 Express 风格 404（Cannot POST /api/xxx）。
 # 现在系统代理是关的，但保留 NO_PROXY 以防哪天又开代理/连热点时踩到同一个坑
 NO_PROXY="localhost,127.0.0.1,::1" no_proxy="localhost,127.0.0.1,::1" python scripts/smoke_test.py
