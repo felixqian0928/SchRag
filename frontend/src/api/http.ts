@@ -3,7 +3,7 @@ import { ElMessage } from 'element-plus'
 
 const http = axios.create({
   baseURL: '/api',
-  timeout: 120000
+  timeout: 300000
 })
 
 http.interceptors.request.use((config) => {
@@ -28,7 +28,18 @@ http.interceptors.response.use(
   },
   (error) => {
     const status = error?.response?.status
-    const message = error?.response?.data?.message || error.message || '网络异常'
+    let message = error?.response?.data?.message
+    if (!message) {
+      if (status === 413) {
+        message = '上传内容过大，超过服务器允许的上限'
+      } else if (error?.code === 'ECONNABORTED') {
+        message = '请求超时，文件较大时请稍后重试'
+      } else if (!error?.response) {
+        message = '无法连接服务器，请确认服务已启动后重试'
+      } else {
+        message = error.message || '网络异常'
+      }
+    }
     if (status === 401) {
       localStorage.removeItem('campus_token')
       if (!location.pathname.startsWith('/login')) {
@@ -59,7 +70,7 @@ export const api = {
     return http.delete(url) as unknown as Promise<T>
   },
   upload<T>(url: string, form: FormData): Promise<T> {
-    return http.post(url, form, { headers: { 'Content-Type': 'multipart/form-data' } }) as unknown as Promise<T>
+    return http.post(url, form) as unknown as Promise<T>
   }
 }
 

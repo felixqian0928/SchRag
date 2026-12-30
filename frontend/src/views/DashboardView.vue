@@ -20,7 +20,7 @@
         </div>
       </div>
       <div class="hero-side">
-        <el-button size="large" @click="router.push('/my-materials')">
+        <el-button size="large" @click="router.push('/my-nodes')">
           <el-icon><Upload /></el-icon>提交素材
         </el-button>
         <el-button size="large" @click="router.push('/articles')">

@@ -61,8 +61,8 @@
             <div class="el-upload__text">拖拽文件到此处，或<em>点击选择</em>（可多选）</div>
             <template #tip>
               <div class="muted">
-                支持图片（jpg/png/…）、视频（mp4/mov/…）、文档（pdf/docx/txt/…），单文件不超过 100MB，
-                一次最多 20 个文件；多文件会用「标题 · 序号」自动编号
+                支持图片（jpg/png/…）、视频（mp4/mov/…）、文档（pdf/docx/txt/…），单文件不超过 500MB，
+                一次最多 20 个文件，单次总大小不超过 2GB；多文件会用「标题 · 序号」自动编号
               </div>
             </template>
           </el-upload>
@@ -179,6 +179,8 @@ const currentMaterialId = ref<number | null>(null)
 const newTag = ref('')
 
 const MAX_BATCH_FILES = 20
+const MAX_FILE_SIZE = 500 * 1024 * 1024
+const MAX_TOTAL_SIZE = 2 * 1024 * 1024 * 1024
 
 interface BatchItem {
   material: MaterialVO
@@ -232,6 +234,20 @@ async function submit() {
   const files = selectedFiles.value.slice(0, MAX_BATCH_FILES)
   if (files.length === 0) {
     ElMessage.warning('请选择要上传的文件')
+    return
+  }
+  if (files.some((file) => file.size === 0)) {
+    ElMessage.warning('文件内容为空（或选择的是文件夹），请重新选择')
+    return
+  }
+  const tooLarge = files.find((file) => file.size > MAX_FILE_SIZE)
+  if (tooLarge) {
+    ElMessage.warning(`文件《${tooLarge.name}》超过 500MB，请压缩或拆分后再上传`)
+    return
+  }
+  const totalSize = files.reduce((sum, file) => sum + file.size, 0)
+  if (totalSize > MAX_TOTAL_SIZE) {
+    ElMessage.warning('本次选择的文件总大小超过 2GB，请减少文件数量后再上传')
     return
   }
   const data = new FormData()

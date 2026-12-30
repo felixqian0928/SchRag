@@ -42,7 +42,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<Void>> handleUploadSize(MaxUploadSizeExceededException ex) {
-        return ResponseEntity.badRequest().body(ApiResponse.error(400, "文件超过 100MB 上传上限"));
+        return ResponseEntity.badRequest().body(ApiResponse.error(400, "文件超过 500MB 上传上限"));
     }
 
     @ExceptionHandler(Exception.class)
