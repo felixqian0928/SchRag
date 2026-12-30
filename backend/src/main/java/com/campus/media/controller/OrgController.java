@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 组织邀请码与学生加入申请。邀请码只对拥有者/管理员可见，学生侧只传值不读取。
+ * 组织邀请码与学生加入申请。邀请码只对超级管理员/管理员可见，学生侧只传值不读取。
  */
 @RestController
 @RequestMapping("/api/org")

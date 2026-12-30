@@ -54,7 +54,7 @@ public class ArticleController {
     @GetMapping("/pending")
     public ApiResponse<List<Vos.ArticleVO>> pending() {
         if (!SecurityUtils.canManage()) {
-            throw BusinessException.forbidden("只有管理员或拥有者可以查看待审核稿件");
+            throw BusinessException.forbidden("只有管理员或超级管理员可以查看待审核稿件");
         }
         return ApiResponse.ok(articleService.pending(SecurityUtils.currentUser()));
     }

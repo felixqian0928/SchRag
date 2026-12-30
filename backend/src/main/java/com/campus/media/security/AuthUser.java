@@ -17,7 +17,7 @@ public record AuthUser(Long id, String username, String realName, Role role, boo
         return role == Role.STUDENT;
     }
 
-    /** 是否有该学生的管理员权限（拥有者始终有） */
+    /** 是否有该学生的管理员权限（超级管理员始终有） */
     public boolean isAdmin() {
         return role == Role.OWNER || admin;
     }

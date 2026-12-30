@@ -27,7 +27,7 @@ public class AppProperties {
 
     @Data
     public static class Bootstrap {
-        /** 首次启动时自动创建 拥有者/管理员/学生 三个初始账号 */
+        /** 首次启动时自动创建 超级管理员/管理员/学生 三个初始账号 */
         private boolean enabled = true;
         /** 是否灌入一个演示活动与工作节点 */
         private boolean demoData = true;

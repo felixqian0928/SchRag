@@ -102,7 +102,7 @@ public class UserService {
     }
 
     /**
-     * 拥有者变更某个账号的身份（学生 ↔ 老师）。身份改完不代表有管理权限，权限另走 changeAdmin。
+     * 超级管理员变更某个账号的身份（学生 ↔ 老师）。身份改完不代表有管理权限，权限另走 changeAdmin。
      * 角色变更只影响之后的操作，历史审批记录保持原样。
      */
     @Transactional
@@ -110,12 +110,12 @@ public class UserService {
         permissionService.requireOwner(operator, "变更用户身份");
         Role newRole = Role.of(newRoleValue);
         if (newRole == Role.OWNER) {
-            throw new BusinessException("拥有者身份不可通过此接口授予，系统仅有一个拥有者");
+            throw new BusinessException("超级管理员身份不可通过此接口授予，系统仅有一个超级管理员");
         }
         SysUser target = require(targetUserId);
         Role oldRole = Role.of(target.getRole());
         if (oldRole == Role.OWNER) {
-            throw new BusinessException("不能变更拥有者的身份");
+            throw new BusinessException("不能变更超级管理员的身份");
         }
         if (oldRole == newRole) {
             return toVo(target);
@@ -140,7 +140,7 @@ public class UserService {
     }
 
     /**
-     * 拥有者授予/撤销管理员权限。身份是学生还是老师都可以授予，撤销后回到没有管理权限的状态。
+     * 超级管理员授予/撤销管理员权限。身份是学生还是老师都可以授予，撤销后回到没有管理权限的状态。
      */
     @Transactional
     public Vos.UserVO changeAdmin(Long targetUserId, boolean admin, AuthUser operator) {
@@ -148,7 +148,7 @@ public class UserService {
         SysUser target = require(targetUserId);
         Role role = Role.of(target.getRole());
         if (role == Role.OWNER) {
-            throw new BusinessException("拥有者本身就是最高权限，无需授予或撤销");
+            throw new BusinessException("超级管理员本身就是最高权限，无需授予或撤销");
         }
         if (target.adminGranted() == admin) {
             return toVo(target);
@@ -173,7 +173,7 @@ public class UserService {
 
     public String roleLabel(Role role) {
         return switch (role) {
-            case OWNER -> "拥有者";
+            case OWNER -> "超级管理员";
             case TEACHER -> "老师";
             case STUDENT -> "学生";
         };

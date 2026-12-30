@@ -45,7 +45,7 @@ public class NotificationService {
     }
 
     /**
-     * 待审批通知：普通学生提交 → 所有管理员与拥有者；拥有者提交 → 只有拥有者（自审，管理员无权审批）。
+     * 待审批通知：普通学生提交 → 所有管理员与超级管理员；超级管理员提交 → 只有超级管理员（自审，管理员无权审批）。
      */
     public void notifyReviewers(Long submitterId, String submitterRole, String type, Long bizId, String bizType,
                                 String content, String actionType) {

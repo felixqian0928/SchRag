@@ -51,7 +51,7 @@ export const nodeTypeText: Record<string, string> = {
 }
 
 export const roleText: Record<string, string> = {
-  OWNER: '拥有者',
+  OWNER: '超级管理员',
   TEACHER: '老师',
   STUDENT: '学生'
 }

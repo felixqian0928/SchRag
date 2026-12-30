@@ -60,7 +60,7 @@ public class MaterialController {
     @GetMapping("/pending")
     public ApiResponse<List<Vos.MaterialVO>> pending() {
         if (!SecurityUtils.canManage()) {
-            throw BusinessException.forbidden("只有管理员或拥有者可以查看待审批列表");
+            throw BusinessException.forbidden("只有管理员或超级管理员可以查看待审批列表");
         }
         return ApiResponse.ok(materialService.pending(SecurityUtils.currentUser()));
     }

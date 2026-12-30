@@ -109,7 +109,7 @@ def main():
     owner = login("owner", "123456")
     admin = login("admin", "123456")
     student = login("student", "123456")
-    for name, token in (("拥有者", owner), ("管理员", admin), ("普通学生", student)):
+    for name, token in (("超级管理员", owner), ("管理员", admin), ("普通学生", student)):
         ok(f"{name}登录成功") if len(token) > 20 else bad(f"{name}登录失败")
 
     users = call("GET", "/users", owner).get("data", [])
@@ -283,28 +283,28 @@ def main():
     check("填写修改说明后可重新提交", noted.get("data", {}).get("status"), "PENDING")
     call("POST", f"/articles/{article2['id']}/review", admin, {"result": "APPROVED"})
 
-    print("== 9. 权限硬规则：管理员不能审批拥有者提交的素材")
+    print("== 9. 权限硬规则：管理员不能审批超级管理员提交的素材")
     owner_node = call("POST", f"/activities/{activity_id}/nodes", owner, {
-        "name": "拥有者自审节点", "type": "WRITING", "assigneeId": 1,
+        "name": "超级管理员自审节点", "type": "WRITING", "assigneeId": 1,
     }).get("data", {})
     owner_uploaded = upload("/materials", owner, {
         "workNodeId": owner_node.get("id"),
-        "title": "拥有者提交的素材",
+        "title": "超级管理员提交的素材",
         "description": "用于验证管理员无权审批",
     }, "file", "owner.png", png).get("data") or []
     owner_material = owner_uploaded[0] if owner_uploaded else {}
     call("POST", f"/materials/{owner_material.get('id')}/submit", owner)
     admin_pending = call("GET", "/materials/pending", admin).get("data", [])
-    check("管理员待审列表不含拥有者素材",
+    check("管理员待审列表不含超级管理员素材",
           len([item for item in admin_pending if item["id"] == owner_material.get("id")]), 0)
     owner_pending = call("GET", "/materials/pending", owner).get("data", [])
-    check("拥有者待审列表含自己的素材",
+    check("超级管理员待审列表含自己的素材",
           len([item for item in owner_pending if item["id"] == owner_material.get("id")]), 1)
     forbidden = call("POST", f"/materials/{owner_material.get('id')}/review", admin, {"result": "APPROVED"})
-    check("管理员审批拥有者素材被拒绝", forbidden.get("code"), 403)
+    check("管理员审批超级管理员素材被拒绝", forbidden.get("code"), 403)
     self_review = call("POST", f"/materials/{owner_material.get('id')}/review", owner,
                        {"result": "APPROVED"}).get("data", {})
-    check("拥有者自审通过", self_review.get("status"), "APPROVED")
+    check("超级管理员自审通过", self_review.get("status"), "APPROVED")
     check("自审已打标", self_review.get("selfReviewed"), True)
 
     print("== 10. 通知与归档")

@@ -62,7 +62,7 @@ public class AuthService {
         }
         Role role = StringUtils.hasText(roleValue) ? Role.of(roleValue) : Role.STUDENT;
         if (role == Role.OWNER) {
-            throw new BusinessException("拥有者身份不能自助注册");
+            throw new BusinessException("超级管理员身份不能自助注册");
         }
         String genderValue = StringUtils.hasText(gender) ? gender.trim().toUpperCase(Locale.ROOT) : "UNKNOWN";
         if (!GENDERS.contains(genderValue)) {
@@ -81,7 +81,7 @@ public class AuthService {
         user.setUsername(name);
         user.setPassword(passwordEncoder.encode(rawPassword));
         user.setRealName(realName.trim());
-        // 自助注册只有身份，没有管理权限；管理员权限由拥有者授予
+        // 自助注册只有身份，没有管理权限；管理员权限由超级管理员授予
         user.setRole(role.name());
         user.setAdminFlag(0);
         user.setStatus(1);

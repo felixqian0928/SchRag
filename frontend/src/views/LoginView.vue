@@ -75,7 +75,7 @@
               </el-button>
             </el-form>
             <div class="demo-hint">
-              <div>演示账号 <code>owner</code> 拥有者 · <code>admin</code> 管理员 · <code>student</code> 学生</div>
+              <div>演示账号 <code>owner</code> 超级管理员 · <code>admin</code> 管理员 · <code>student</code> 学生</div>
               <div>密码均为 <code>123456</code> · 组织邀请码 <code>CAMPUS2025</code></div>
             </div>
           </el-tab-pane>
@@ -89,7 +89,7 @@
                 </el-radio-group>
                 <span class="muted" style="margin-left: 10px; font-size: 12px">
                   {{ registerForm.role === 'TEACHER'
-                    ? '老师默认没有管理权限，需要拥有者另外授予'
+                    ? '老师默认没有管理权限，需要超级管理员另外授予'
                     : '学生被授予管理员权限后也能审批与管理部门' }}
                 </span>
               </el-form-item>

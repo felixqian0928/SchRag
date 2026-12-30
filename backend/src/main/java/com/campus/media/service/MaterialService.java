@@ -112,7 +112,7 @@ public class MaterialService {
         if (node == null) {
             throw BusinessException.notFound("工作节点不存在");
         }
-        // 拥有者拥有最大权限：任何活动的任何节点都可以直接代传素材；
+        // 超级管理员拥有最大权限：任何活动的任何节点都可以直接代传素材；
         // 其他角色仍只能在自己被指派的节点下提交
         if (!operator.isOwner() && !assignmentService.isNodeMember(node.getId(), operator.id())) {
             throw BusinessException.forbidden("只能在指派给自己的节点下提交素材");
@@ -388,7 +388,7 @@ public class MaterialService {
     }
 
     /**
-     * 删除已入库素材：管理员与拥有者可用。软删除，行保留用于留痕，
+     * 删除已入库素材：管理员与超级管理员可用。软删除，行保留用于留痕，
      * 列表里显示「已被删除」，同时把切片从向量库摘掉并通知上传者。
      */
     @Transactional
@@ -488,7 +488,7 @@ public class MaterialService {
         if (viewer.isOwner()) {
             return result;
         }
-        // 管理员不能审批拥有者提交的素材，列表里也不展示，避免无效操作
+        // 管理员不能审批超级管理员提交的素材，列表里也不展示，避免无效操作
         return result.stream().filter(item -> !"OWNER".equals(item.uploaderRole())).toList();
     }
 

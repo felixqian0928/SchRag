@@ -34,8 +34,8 @@ public class PermissionService {
 
     /**
      * 审批硬规则：
-     * 1) 只有拥有者/管理员能审批；
-     * 2) 管理员不能审批拥有者提交的内容；
+     * 1) 只有超级管理员/管理员能审批；
+     * 2) 管理员不能审批超级管理员提交的内容；
      * 3) 自己提交自己审批时必须在记录上标注"自审"。
      */
     public void assertCanReview(Long submitterId, AuthUser reviewer) {
@@ -44,7 +44,7 @@ public class PermissionService {
         }
         Role submitterRole = roleOf(submitterId);
         if (submitterRole == Role.OWNER && !reviewer.isOwner()) {
-            throw BusinessException.forbidden("管理员不能审批拥有者提交的内容，需由拥有者本人自审");
+            throw BusinessException.forbidden("管理员不能审批超级管理员提交的内容，需由超级管理员本人自审");
         }
     }
 
@@ -54,13 +54,13 @@ public class PermissionService {
 
     public void requireCanManage(AuthUser user, String action) {
         if (!user.canManage()) {
-            throw BusinessException.forbidden("只有管理员或拥有者可以" + action);
+            throw BusinessException.forbidden("只有管理员或超级管理员可以" + action);
         }
     }
 
     public void requireOwner(AuthUser user, String action) {
         if (!user.isOwner()) {
-            throw BusinessException.forbidden("只有拥有者可以" + action);
+            throw BusinessException.forbidden("只有超级管理员可以" + action);
         }
     }
 }

@@ -191,7 +191,7 @@ public class WorkNodeService {
     }
 
     public List<Vos.NodeVO> listMine(AuthUser viewer) {
-        // 拥有者拥有最大权限：所有活动的节点都返回，便于直接代传素材
+        // 超级管理员拥有最大权限：所有活动的节点都返回，便于直接代传素材
         List<WorkNode> nodes = viewer.isOwner()
                 ? workNodeMapper.selectList(new LambdaQueryWrapper<WorkNode>().orderByDesc(WorkNode::getId))
                 : assignmentService.nodesOfUser(viewer.id());

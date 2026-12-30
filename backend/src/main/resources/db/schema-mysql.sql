@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS sys_user (
     username     VARCHAR(64)  NOT NULL COMMENT '登录账号',
     password     VARCHAR(100) NOT NULL COMMENT 'BCrypt 密码',
     real_name    VARCHAR(64)  NOT NULL COMMENT '真实姓名',
-    role         VARCHAR(20)  NOT NULL COMMENT '身份：OWNER 拥有者 / TEACHER 老师 / STUDENT 学生',
+    role         VARCHAR(20)  NOT NULL COMMENT '身份：OWNER 超级管理员 / TEACHER 老师 / STUDENT 学生',
     status       TINYINT      NOT NULL DEFAULT 1 COMMENT '1启用 0停用',
     gender       VARCHAR(10)  NOT NULL DEFAULT 'UNKNOWN' COMMENT 'MALE/FEMALE/OTHER/UNKNOWN',
     student_no   VARCHAR(40)  COMMENT '学号/工号',
@@ -218,7 +218,7 @@ CREATE TABLE IF NOT EXISTS embedding_chunk (
 CREATE TABLE IF NOT EXISTS organization (
     id          BIGINT       NOT NULL AUTO_INCREMENT,
     name        VARCHAR(120) NOT NULL COMMENT '组织名称',
-    invite_code VARCHAR(40)  NOT NULL COMMENT '加入邀请码，仅拥有者/管理员可见',
+    invite_code VARCHAR(40)  NOT NULL COMMENT '加入邀请码，仅超级管理员/管理员可见',
     created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -238,7 +238,7 @@ CREATE TABLE IF NOT EXISTS join_application (
     PRIMARY KEY (id),
     KEY idx_join_user (user_id),
     KEY idx_join_status (status)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='加入组织申请（仅拥有者/管理员可见与审批）';
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='加入组织申请（仅超级管理员/管理员可见与审批）';
 
 CREATE TABLE IF NOT EXISTS member_profile (
     id             BIGINT      NOT NULL AUTO_INCREMENT,

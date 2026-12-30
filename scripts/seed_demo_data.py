@@ -193,7 +193,7 @@ def main():
     admin = login("admin")
     student = login("student")
     student2 = login("student2")
-    log("  拥有者 / 管理员 / 学生A / 学生B 登录成功")
+    log("  超级管理员 / 管理员 / 学生A / 学生B 登录成功")
 
     invite = (call("GET", "/org/invite", owner).get("data") or {}).get("inviteCode")
     log(f"  组织邀请码：{invite}")

@@ -67,7 +67,7 @@ public class ProfileController {
     @GetMapping("/members")
     public ApiResponse<List<Vos.MemberProfileVO>> members(@RequestParam(required = false) String keyword) {
         if (!SecurityUtils.canManage()) {
-            throw BusinessException.forbidden("只有管理员或拥有者可以查看成员档案");
+            throw BusinessException.forbidden("只有管理员或超级管理员可以查看成员档案");
         }
         return ApiResponse.ok(memberService.list(keyword));
     }

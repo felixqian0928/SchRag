@@ -37,7 +37,7 @@ public class UserController {
     public ApiResponse<List<Vos.UserVO>> list(@RequestParam(required = false) String role,
                                               @RequestParam(required = false) String keyword) {
         if (!SecurityUtils.canManage()) {
-            throw BusinessException.forbidden("只有管理员或拥有者可以查看用户列表");
+            throw BusinessException.forbidden("只有管理员或超级管理员可以查看用户列表");
         }
         return ApiResponse.ok(userService.list(role, keyword));
     }

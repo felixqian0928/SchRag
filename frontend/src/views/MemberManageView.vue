@@ -133,14 +133,14 @@
       <el-tab-pane v-if="store.isOwner" label="用户与角色" name="users">
         <div class="card-block">
           <div class="muted" style="margin-bottom: 12px; line-height: 1.7">
-            只有拥有者能改身份和授管理员权限。身份只管「是学生还是老师」，管理员权限才是能审批、能管理部门的凭据，
+            只有超级管理员能改身份和授管理员权限。身份只管「是学生还是老师」，管理员权限才是能审批、能管理部门的凭据，
             所以老师默认没有管理权限，学生也可以被授予。
           </div>
           <div class="filter-bar">
             <el-input v-model="userKeyword" placeholder="账号/姓名搜索" clearable style="width: 200px"
               @keyup.enter="loadUsers" />
             <el-select v-model="userRole" clearable placeholder="身份" style="width: 140px" @change="loadUsers">
-              <el-option label="拥有者" value="OWNER" />
+              <el-option label="超级管理员" value="OWNER" />
               <el-option label="老师" value="TEACHER" />
               <el-option label="学生" value="STUDENT" />
             </el-select>
@@ -187,7 +187,7 @@
                   <el-button v-else text type="warning" size="small"
                     @click="changeAdmin(row, false)">撤销管理员</el-button>
                 </template>
-                <span v-else class="muted">拥有者不可变更</span>
+                <span v-else class="muted">超级管理员不可变更</span>
               </template>
             </el-table-column>
           </el-table>

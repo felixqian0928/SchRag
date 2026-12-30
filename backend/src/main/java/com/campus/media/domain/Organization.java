@@ -10,7 +10,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 单组织部署：库里只存一行，邀请码只对拥有者/管理员可见。
+ * 单组织部署：库里只存一行，邀请码只对超级管理员/管理员可见。
  */
 @Data
 @TableName("organization")

@@ -310,7 +310,7 @@ public class ArticleService {
         if (viewer.isOwner()) {
             return result;
         }
-        // 管理员不能审批拥有者提交的稿件，列表里也不展示
+        // 管理员不能审批超级管理员提交的稿件，列表里也不展示
         return result.stream().filter(item -> !"OWNER".equals(item.authorRole())).toList();
     }
 

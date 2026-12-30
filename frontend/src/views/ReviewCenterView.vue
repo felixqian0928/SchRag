@@ -4,7 +4,7 @@
       <div>
         <h2 class="page-title">审批中心</h2>
         <div class="page-subtitle">
-          通过即入库（并写入向量库），驳回必须填理由；管理员不能审批拥有者提交的内容
+          通过即入库（并写入向量库），驳回必须填理由；管理员不能审批超级管理员提交的内容
         </div>
       </div>
       <el-button @click="loadAll">刷新</el-button>
@@ -20,7 +20,7 @@
             <el-table-column prop="uploaderName" label="提交人" width="140">
               <template #default="{ row }">
                 {{ row.uploaderName }}
-                <el-tag v-if="row.uploaderRole === 'OWNER'" size="small" type="danger">拥有者</el-tag>
+                <el-tag v-if="row.uploaderRole === 'OWNER'" size="small" type="danger">超级管理员</el-tag>
               </template>
             </el-table-column>
             <el-table-column label="类型" width="80">
@@ -54,7 +54,7 @@
             <el-table-column prop="authorName" label="撰写人" width="140">
               <template #default="{ row }">
                 {{ row.authorName }}
-                <el-tag v-if="row.authorRole === 'OWNER'" size="small" type="danger">拥有者</el-tag>
+                <el-tag v-if="row.authorRole === 'OWNER'" size="small" type="danger">超级管理员</el-tag>
               </template>
             </el-table-column>
             <el-table-column prop="currentVersion" label="版本" width="70" />
@@ -101,7 +101,7 @@
 
         <div v-if="!canReviewMaterial" class="ai-note" style="background: #fdf6ec; border-color: #faecd8; color: #a1731f; margin-top: 12px">
           <el-icon><InfoFilled /></el-icon>
-          <div>当前账号无权审批该素材（管理员不能审批拥有者提交的内容，需拥有者自审）</div>
+          <div>当前账号无权审批该素材（管理员不能审批超级管理员提交的内容，需超级管理员自审）</div>
         </div>
 
         <el-input v-model="reason" type="textarea" :rows="3" placeholder="驳回理由（驳回必填，通过可不填）"
@@ -133,7 +133,7 @@
         <div class="article-content">{{ currentArticle.content }}</div>
         <div v-if="!canReviewArticle" class="ai-note" style="background: #fdf6ec; border-color: #faecd8; color: #a1731f; margin-top: 12px">
           <el-icon><InfoFilled /></el-icon>
-          <div>当前账号无权审核该稿件（管理员不能审核拥有者提交的稿件）</div>
+          <div>当前账号无权审核该稿件（管理员不能审核超级管理员提交的稿件）</div>
         </div>
         <el-input v-model="reason" type="textarea" :rows="3" placeholder="驳回理由（驳回必填）" style="margin-top: 12px" />
       </div>
@@ -273,7 +273,7 @@ async function doReview(result: 'APPROVED' | 'REJECTED') {
 async function quickApprove(row: MaterialVO) {
   if (reviewing.value) return
   if (row.uploaderRole === 'OWNER' && !store.isOwner) {
-    ElMessage.warning('管理员不能审批拥有者提交的素材')
+    ElMessage.warning('管理员不能审批超级管理员提交的素材')
     return
   }
   reviewing.value = true

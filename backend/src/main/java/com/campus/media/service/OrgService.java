@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * 组织与加入申请：邀请码只在拥有者/管理员侧可见；学生提交申请后由老师审批。
+ * 组织与加入申请：邀请码只在超级管理员/管理员侧可见；学生提交申请后由老师审批。
  */
 @Service
 public class OrgService {
@@ -206,7 +206,7 @@ public class OrgService {
         return toVo(application, applicant, viewer.realName());
     }
 
-    /** 加入申请要通知到"具备管理权限的人"：拥有者 + 被授予管理员权限的账号（老师或学生都算） */
+    /** 加入申请要通知到"具备管理权限的人"：超级管理员 + 被授予管理员权限的账号（老师或学生都算） */
     private List<SysUser> reviewers() {
         return userMapper.selectList(new LambdaQueryWrapper<SysUser>()
                 .eq(SysUser::getStatus, 1)

@@ -28,7 +28,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 首次启动初始化：组织与邀请码、三个初始账号（拥有者 / 管理员 / 普通学生）、
+ * 首次启动初始化：组织与邀请码、三个初始账号（超级管理员 / 管理员 / 普通学生）、
  * 两个演示学生的档案与技能，以及一个演示活动与工作节点。
  * 生产环境请把 app.bootstrap.demo-data 关掉，并立即修改初始密码与邀请码。
  */
@@ -70,7 +70,7 @@ public class DataInitializer implements ApplicationRunner {
         ensureOrganization();
         Long userCount = userMapper.selectCount(null);
         if (userCount == null || userCount == 0) {
-            SysUser owner = createUser("owner", "123456", "张老师（拥有者）", Role.OWNER, "UNKNOWN", "T2001", "指导教师", true);
+            SysUser owner = createUser("owner", "123456", "张老师（超级管理员）", Role.OWNER, "UNKNOWN", "T2001", "指导教师", true);
             createUser("admin", "123456", "李老师（管理员）", Role.TEACHER, "FEMALE", "T2002", "指导教师", true);
             SysUser student = createUser("student", "123456", "王同学", Role.STUDENT, "MALE", "20230001", "新闻传播学院", false);
             SysUser student2 = createUser("student2", "123456", "陈同学", Role.STUDENT, "FEMALE", "20230002", "数字媒体学院", false);
