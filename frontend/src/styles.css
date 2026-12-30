@@ -1040,7 +1040,7 @@ body {
 
 /* 页面切换：轻轻一顶就到位，收尾带一点回弹 */
 .page {
-  animation: page-pop 0.42s var(--ease-spring) both;
+  animation: page-pop 0.42s var(--ease-spring) backwards;
 }
 
 @keyframes page-pop {
@@ -1380,10 +1380,20 @@ body {
 
 /* 对话框 / 抽屉 / 气泡 */
 .el-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+  margin-top: 7vh !important;
+  margin-bottom: 7vh !important;
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-float);
   padding: 0;
   overflow: hidden;
+}
+
+.el-dialog__header,
+.el-dialog__footer {
+  flex: none;
 }
 
 .el-dialog__header {
@@ -1399,7 +1409,10 @@ body {
 }
 
 .el-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 20px 24px;
+  overflow-y: auto;
 }
 
 .el-dialog__footer {

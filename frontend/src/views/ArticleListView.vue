@@ -55,7 +55,7 @@
       </el-table>
     </div>
 
-    <el-dialog v-model="dialogVisible" title="新建宣传稿" width="520px">
+    <el-dialog append-to-body v-model="dialogVisible" title="新建宣传稿" width="520px">
       <el-form label-width="90px">
         <el-form-item label="所属活动" required>
           <el-select v-model="form.activityId" filterable style="width: 100%" placeholder="选择活动">

@@ -195,7 +195,7 @@
       </el-tab-pane>
     </el-tabs>
 
-    <el-drawer v-model="profileDrawer" title="成员档案" size="420px">
+    <el-drawer v-model="profileDrawer" append-to-body title="成员档案" size="420px">
       <template v-if="current">
         <div class="member-cell" style="margin-bottom: 16px">
           <el-avatar :size="52" :src="avatarUrl(current.userId, current.avatarPath)">{{ current.realName?.slice(0, 1) }}</el-avatar>
@@ -234,7 +234,7 @@
       </template>
     </el-drawer>
 
-    <el-dialog v-model="rejectDialog" title="拒绝加入申请" width="460px">
+    <el-dialog append-to-body v-model="rejectDialog" title="拒绝加入申请" width="460px">
       <el-input v-model="rejectReason" type="textarea" :rows="3" placeholder="请填写拒绝理由（必填）" maxlength="500" />
       <template #footer>
         <el-button @click="rejectDialog = false">取消</el-button>

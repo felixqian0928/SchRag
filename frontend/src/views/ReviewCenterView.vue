@@ -69,7 +69,7 @@
       </el-tab-pane>
     </el-tabs>
 
-    <el-dialog v-model="materialDialog" title="素材审批" width="760px">
+    <el-dialog append-to-body v-model="materialDialog" title="素材审批" width="760px">
       <div v-if="currentMaterial">
         <div class="flex-gap" style="margin-bottom: 10px">
           <el-tag size="small">{{ fileTypeText[currentMaterial.fileType] }}</el-tag>
@@ -122,7 +122,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="articleDialog" title="稿件审核" width="760px">
+    <el-dialog append-to-body v-model="articleDialog" title="稿件审核" width="760px">
       <div v-if="currentArticle">
         <div class="flex-gap" style="margin-bottom: 8px">
           <span class="muted">{{ currentArticle.activityTitle }} · {{ currentArticle.authorName }} · 第
@@ -148,7 +148,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="historyDialog" title="版本链与审批记录" width="700px">
+    <el-dialog append-to-body v-model="historyDialog" title="版本链与审批记录" width="700px">
       <div v-if="currentMaterial">
         <el-table :data="versions" size="small">
           <el-table-column prop="versionNo" label="版本" width="70" />

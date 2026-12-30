@@ -50,7 +50,7 @@
       </el-table>
     </div>
 
-    <el-dialog v-model="resubmitVisible" title="修改后重新提交" width="600px">
+    <el-dialog append-to-body v-model="resubmitVisible" title="修改后重新提交" width="600px">
       <div v-if="current" class="ai-note" style="background: #fef0f0; border-color: #fbc4c4; color: #b25252">
         <el-icon><WarningFilled /></el-icon>
         <div>驳回理由：{{ current.lastReviewReason || '（无）' }}</div>
@@ -79,7 +79,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="historyVisible" title="版本链与审批记录" width="720px">
+    <el-dialog append-to-body v-model="historyVisible" title="版本链与审批记录" width="720px">
       <div v-if="current">
         <div class="flex-between" style="margin-bottom: 8px"><div class="section-title">版本链</div><span class="muted">{{ current.title }}</span></div>
         <el-table :data="versions" size="small">
@@ -115,7 +115,7 @@
       </div>
     </el-dialog>
 
-    <el-dialog v-model="tagsVisible" title="素材标签" width="520px">
+    <el-dialog append-to-body v-model="tagsVisible" title="素材标签" width="520px">
       <div class="ai-note">
         <el-icon><MagicStick /></el-icon>
         <div>标签由 AI 识别建议 + 人工确认组成，审批通过后进入向量库，供语义检索与宣传稿生成使用</div>

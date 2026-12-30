@@ -160,7 +160,7 @@
       </el-table>
     </div>
 
-    <el-dialog v-model="nodeDialog" :title="editingNodeId ? '编辑工作节点' : '新增工作节点'" width="560px">
+    <el-dialog append-to-body v-model="nodeDialog" :title="editingNodeId ? '编辑工作节点' : '新增工作节点'" width="560px">
       <el-form :model="nodeForm" label-width="100px">
         <el-form-item label="节点名称" required>
           <el-input v-model="nodeForm.name" placeholder="例如：现场实拍" />
@@ -193,7 +193,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="planDialog" title="选择工作者" width="860px" top="6vh">
+    <el-dialog append-to-body v-model="planDialog" title="选择工作者" width="860px" top="6vh">
       <div v-if="activeNode" class="plan-head">
         <div>
           <b>{{ activeNode.name }}</b>
@@ -269,7 +269,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="teamDialog" title="工作队伍" width="520px">
+    <el-dialog append-to-body v-model="teamDialog" title="工作队伍" width="520px">
       <div v-if="teamNode">
         <div class="muted" style="margin-bottom: 12px">主负责人不可直接移除，需在「编辑」里改派</div>
         <div v-for="(worker, index) in teamNode.workers" :key="worker.userId" class="candidate-row">

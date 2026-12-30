@@ -107,7 +107,7 @@
       </el-main>
     </el-container>
 
-    <el-dialog v-model="profileDialog" title="完善个人档案" width="720px" :close-on-click-modal="false">
+    <el-dialog append-to-body v-model="profileDialog" title="完善个人档案" width="720px" :close-on-click-modal="false">
       <div class="muted" style="margin-bottom: 14px; line-height: 1.7">
         你已加入组织。填写档案后系统会把技能与意向提炼成标签，老师指派活动时可以看到并优先考虑合适的同学。
       </div>

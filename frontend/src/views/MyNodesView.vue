@@ -35,7 +35,7 @@
       </el-table>
     </div>
 
-    <el-dialog v-model="dialogVisible" title="提交素材" width="640px" :close-on-click-modal="false">
+    <el-dialog append-to-body v-model="dialogVisible" title="提交素材" width="640px" :close-on-click-modal="false">
       <el-form :model="form" label-width="90px">
         <el-form-item label="所属节点">
           <el-input :model-value="currentNode?.activityTitle + ' / ' + currentNode?.name" disabled />
@@ -75,7 +75,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="aiVisible" title="AI 识别与标签建议" width="620px">
+    <el-dialog append-to-body v-model="aiVisible" title="AI 识别与标签建议" width="620px">
       <div class="ai-note">
         <el-icon><MagicStick /></el-icon>
         <div>
@@ -113,7 +113,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="batchVisible" title="本次上传的素材" width="700px">
+    <el-dialog append-to-body v-model="batchVisible" title="本次上传的素材" width="700px">
       <div v-loading="batchLoading">
         <div class="muted" style="margin-bottom: 10px">
           多文件已分别保存为草稿，AI 已逐个给出标签建议；确认无误可以一次性提交审批，也可以稍后在「我的提交」里逐个处理。

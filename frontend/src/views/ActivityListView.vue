@@ -54,7 +54,7 @@
       </el-table>
     </div>
 
-    <el-dialog v-model="dialogVisible" title="新建活动" width="560px">
+    <el-dialog append-to-body v-model="dialogVisible" title="新建活动" width="560px">
       <el-form :model="form" label-width="90px">
         <el-form-item label="活动名称" required>
           <el-input v-model="form.title" placeholder="例如：十佳歌手大赛" />

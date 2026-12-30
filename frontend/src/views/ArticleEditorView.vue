@@ -117,7 +117,7 @@
         </el-col>
       </el-row>
     </div>
-    <el-dialog v-model="referenceVisible" title="素材详情" width="520px">
+    <el-dialog append-to-body v-model="referenceVisible" title="素材详情" width="520px">
       <template v-if="activeReference">
         <div class="ref-dialog-title">{{ activeReference.title }}</div>
         <div class="ref-dialog-row">
