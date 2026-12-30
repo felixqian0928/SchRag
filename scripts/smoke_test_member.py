@@ -98,7 +98,8 @@ username = "stu_" + suffix
 print("== 1. 注册填资料 + 头像 ==")
 reg = multipart_register({
     "username": username, "password": "123456", "realName": "测试同学" + suffix,
-    "gender": "MALE", "studentNo": "2025" + suffix, "college": "新闻传播学院"
+    "gender": "MALE", "studentNo": "2025" + suffix, "college": "新闻传播学院",
+    "major": "新闻学", "className": "新闻2501"
 }, "avatar", "a.png", PNG, "image/png")
 check("注册成功", reg.get("code"), 0)
 user = reg.get("data") or {}
@@ -216,7 +217,8 @@ check("可切回工作", on.get("data", {}).get("workStatus"), "WORKING")
 print("== 9. 拒绝加入需要理由 ==")
 name2 = "stu2_" + suffix
 multipart_register({"username": name2, "password": "123456", "realName": "测试二号",
-                    "gender": "FEMALE", "studentNo": "3025" + suffix, "college": "数字媒体学院"},
+                    "gender": "FEMALE", "studentNo": "3025" + suffix, "college": "数字媒体学院",
+                    "major": "数字媒体艺术", "className": "数媒2501"},
                    "avatar", "b.png", PNG, "image/png")
 token2, _ = login(name2)
 app2 = call("POST", "/org/apply", token2, {"inviteCode": "CAMPUS2025"})

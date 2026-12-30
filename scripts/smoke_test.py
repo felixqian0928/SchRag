@@ -140,6 +140,11 @@ def main():
         b"\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\xdac\xfc\xcf\xc0\x00\x00\x03"
         b"\x01\x00\x01\x9b_\xa9\x00\x00\x00\x00IEND\xaeB`\x82"
     )
+    # 指纹查重是全局的，超级管理员后面要用另一份内容不同的图片，否则会被判重复提交
+    owner_png = bytes.fromhex(
+        "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
+        "0000000c49444154789c63606060000000040001f61738550000000049454e44ae426082"
+    )
     submitted = upload("/materials", student, {
         "workNodeId": node_id,
         "title": "舞台表演现场实拍",
@@ -291,7 +296,7 @@ def main():
         "workNodeId": owner_node.get("id"),
         "title": "超级管理员提交的素材",
         "description": "用于验证管理员无权审批",
-    }, "file", "owner.png", png).get("data") or []
+    }, "file", "owner.png", owner_png).get("data") or []
     owner_material = owner_uploaded[0] if owner_uploaded else {}
     call("POST", f"/materials/{owner_material.get('id')}/submit", owner)
     admin_pending = call("GET", "/materials/pending", admin).get("data", [])
