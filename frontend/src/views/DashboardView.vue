@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="page dashboard-page">
     <section class="hero">
       <div class="hero-main">
         <div class="hero-eyebrow">
@@ -44,12 +44,12 @@
       </div>
     </div>
 
-    <div v-reveal="60" class="card-block">
+    <div v-reveal="60" class="card-block stretch-card nodes-card">
       <div class="section-head">
         <div class="section-title">我负责的工作节点</div>
         <el-button text type="primary" @click="router.push('/my-nodes')">全部节点</el-button>
       </div>
-      <el-table :data="nodes" size="default" empty-text="暂无指派给你的节点">
+      <el-table :data="nodes" height="100%" size="default" empty-text="暂无指派给你的节点">
         <el-table-column prop="activityTitle" label="活动" min-width="180" />
         <el-table-column prop="name" label="节点" min-width="150" />
         <el-table-column label="类型" width="120">
@@ -73,7 +73,7 @@
       </el-table>
     </div>
 
-    <div v-if="store.canManage" v-reveal="60" class="card-block">
+    <div v-if="store.canManage" v-reveal="60" class="card-block stretch-card">
       <div class="section-head">
         <div class="section-title">待我审批</div>
         <el-button text type="primary" @click="router.push('/review')">进入审批中心</el-button>
@@ -177,3 +177,23 @@ onMounted(async () => {
   }
 })
 </script>
+
+<style scoped>
+.dashboard-page {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 64px);
+}
+
+.stretch-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.stretch-card > .el-table {
+  flex: 1 1 auto;
+  margin-top: 4px;
+}
+</style>
